@@ -1426,9 +1426,6 @@ export function SettingsView({ onClose, onOpenAbout }: { onClose: () => void; on
               <div className="rounded-xl border border-white/10 bg-white/[.03] px-3 py-2 text-[11px] leading-relaxed text-slate-500">
                 Мастер-пароль хранится не в приложении, а в самой базе (соль + scrypt-верификатор).
                 Поэтому разные хранилища на одном MySQL-сервере полностью независимы: у каждого своя соль, свой ключ и свои записи.
-                <span className="mono mt-1 block truncate text-slate-600" title={prof.dir || ''}>
-                  {prof.dir}
-                </span>
               </div>
             </>
           )}

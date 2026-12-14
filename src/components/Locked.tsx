@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Eye, EyeOff, KeyRound, Loader2, Timer, ShieldAlert, ChevronDown, Laptop, Plus, Trash2 } from 'lucide-react'
-import { Button, IconButton, LogoHero, useAutoFocus } from '@/components/ui'
+import { Eye, EyeOff, KeyRound, Loader2, Timer, ShieldAlert, Laptop } from 'lucide-react'
+import { Button, LogoHero, useAutoFocus } from '@/components/ui'
+import { ProfilePicker } from '@/components/ProfilePicker'
 import { useActions } from '@/store/store'
 
 export function Locked() {
-  const { unlock, dbMode, state, switchProfile, createProfile, setGuestProfile, removeProfile } = useActions()
+  const { unlock, dbMode, state, setGuestProfile } = useActions()
   const prof = state.profile
   const [profBusy, setProfBusy] = useState(false)
   const [pw, setPw] = useState('')
@@ -64,36 +65,11 @@ export function Locked() {
   const attemptsNote = useMemo(() => (leftAttempts != null ? `Осталось попыток: ${leftAttempts}` : null), [leftAttempts])
 
   // сменить хранилище: у каждого свой мастер-пароль, своя база и локальная копия
-  async function onSwitchProfile(id: string) {
-    if (!id || id === prof?.id || profBusy) return
-    setProfBusy(true)
+  // (сам выбор профиля — в <ProfilePicker/>, здесь только сброс формы)
+  useEffect(() => {
     setPw('')
     setError(null)
-    await switchProfile(id)
-    setProfBusy(false)
-  }
-
-  async function onNewProfile() {
-    if (profBusy) return
-    setProfBusy(true)
-    setPw('')
-    setError(null)
-    await createProfile({ name: 'Новое хранилище' })
-    setProfBusy(false)
-  }
-
-  async function onRemoveProfile() {
-    if (!prof || profBusy) return
-    const ok = window.confirm(
-      `Удалить хранилище «${prof.name}» вместе с локальными данными?\n\nУдалённая база (MySQL) останется нетронутой.`,
-    )
-    if (!ok) return
-    setProfBusy(true)
-    setPw('')
-    setError(null)
-    await removeProfile(prof.id || undefined)
-    setProfBusy(false)
-  }
+  }, [prof?.id])
 
   // «Чужой ПК»: при выходе профиль и все локальные данные удаляются
   async function onGuest(v: boolean) {
@@ -133,43 +109,8 @@ export function Locked() {
         {/* Выбор локального хранилища: профиль хранит свою базу и свою
             локальную копию, мастер-пароль у каждой базы свой. */}
         {prof && (
-          <div className="mb-3 flex items-center gap-2">
-            <div className="relative min-w-0 flex-1">
-              <Laptop size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-              <select
-                value={prof.id || ''}
-                onChange={(e) => onSwitchProfile(e.target.value)}
-                disabled={profBusy || busy}
-                title="Локальное хранилище"
-                className="field appearance-none py-2.5 pl-9 pr-8 text-xs"
-              >
-                {prof.profiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                    {p.guest ? ' · чужой ПК' : ''}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500" />
-            </div>
-            <IconButton
-              title="Новое хранилище"
-              onClick={onNewProfile}
-              disabled={profBusy || busy}
-              className="border border-white/10"
-            >
-              <Plus size={16} />
-            </IconButton>
-            {prof.profiles.length > 1 && (
-              <IconButton
-                title="Удалить это хранилище"
-                onClick={onRemoveProfile}
-                disabled={profBusy || busy}
-                className="border border-white/10 text-slate-500 hover:text-rose-300"
-              >
-                <Trash2 size={16} />
-              </IconButton>
-            )}
+          <div className="mb-3">
+            <ProfilePicker disabled={busy || profBusy} />
           </div>
         )}
 

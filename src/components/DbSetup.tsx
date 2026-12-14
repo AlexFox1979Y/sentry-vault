@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { motion } from 'framer-motion'
 import { Database, Server, KeyRound, HardDrive, RefreshCw, AlertTriangle, Loader2 } from 'lucide-react'
 import { Button, Field, Logo, useAutoFocus } from '@/components/ui'
+import { ProfilePicker } from '@/components/ProfilePicker'
 import { useActions } from '@/store/store'
 import type { DbConfig, StorageMode } from '@/lib/types'
 
@@ -19,7 +20,7 @@ const SUBTITLE: Record<StorageMode, string> = {
 }
 
 export function DbSetup() {
-  const { connectDb, bootError } = useActions()
+  const { connectDb, bootError, state } = useActions()
   const [tab, setTab] = useState<StorageMode>('mysql')
   const [cfg, setCfg] = useState<DbConfig>({
     mode: 'mysql',
@@ -59,6 +60,17 @@ export function DbSetup() {
             <p className="text-sm text-slate-500">{SUBTITLE[tab]}</p>
           </div>
         </div>
+
+        {/* Если хранилищ несколько, здесь можно переключиться на готовое,
+            не настраивая подключение заново. */}
+        {state.profile && state.profile.profiles.length > 1 && (
+          <div className="mb-5">
+            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              Хранилище
+            </div>
+            <ProfilePicker disabled={busy} />
+          </div>
+        )}
 
         {/* Переключатель источника */}
         <div className="mb-6 grid grid-cols-3 gap-2">

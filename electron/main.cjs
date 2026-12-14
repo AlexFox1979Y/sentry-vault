@@ -290,7 +290,7 @@ handle('db:useDemo', async () => {
 })
 
 handle('db:disconnect', async () => {
-  await db.disconnect()
+  await service.disconnect()
   service.lockSession()
   return { ok: true }
 })
@@ -302,7 +302,7 @@ handle('profile:info', () => profile.info())
 
 handle('profile:create', async (_e, opts) => {
   // новый профиль = новые локальные данные, поэтому текущее соединение закрываем
-  await db.disconnect().catch(() => {})
+  await service.disconnect()
   service.lockSession()
   service.clearError()
   const p = profile.create({ name: (opts && opts.name) || '', guest: !!(opts && opts.guest) })
@@ -313,7 +313,7 @@ handle('profile:create', async (_e, opts) => {
 handle('profile:switch', async (_e, id) => {
   if (!id) return { ok: false, error: 'Профиль не указан' }
   if (id === profile.currentId()) return { ok: true, same: true }
-  await db.disconnect().catch(() => {})
+  await service.disconnect()
   service.lockSession()
   service.clearError()
   const r = profile.setActive(id)
@@ -343,7 +343,7 @@ handle('profile:remove', async (_e, id) => {
   if (!target) return { ok: false, error: 'Нет активного профиля' }
   const wasActive = target === profile.currentId()
   if (wasActive) {
-    await db.disconnect().catch(() => {})
+    await service.disconnect()
     service.lockSession()
     service.clearError()
     try {
@@ -365,7 +365,7 @@ handle('profile:remove', async (_e, id) => {
 // Стирание локальных данных активного профиля: кэш SQLite, демо-данные и
 // (по умолчанию) файл подключения с DPAPI-блобом пароля. Удалённая база цела.
 handle('profile:wipeLocal', async (_e, opts) => {
-  await db.disconnect().catch(() => {})
+  await service.disconnect()
   service.lockSession()
   service.clearError()
   try {

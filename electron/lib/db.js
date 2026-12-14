@@ -353,6 +353,11 @@ function normalizeMode(m) {
 async function disconnectInternal() {
   if (pool) await mysqlDisconnect()
   sqliteBackend.disconnect()
+  // сбрасываем и режим: иначе после «стереть локальные данные» приложение
+  // продолжало бы считать себя подключённым к удалённой базе
+  activeMode = null
+  sessionMode = null
+  syncRemoteConfig = null
 }
 
 async function connect(config) {

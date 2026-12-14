@@ -66,6 +66,20 @@ async function connect(config) {
   }
 }
 
+// Полный разрыв с базой (смена профиля, стирание локальных данных):
+// забываем и режим, и наличие мастер-записи, чтобы UI вернулся к настройке.
+async function disconnect() {
+  try {
+    await db.disconnect()
+  } catch {}
+  try {
+    sync.configure(null, null)
+  } catch {}
+  connected = false
+  metaPresent = false
+  bootError = null
+}
+
 async function getState() {
   const s = settings.read()
   return {
@@ -473,6 +487,7 @@ module.exports = {
   setNotifier,
   bootConnect,
   connect,
+  disconnect,
   getState,
   // сброс запомненной ошибки подключения при смене хранилища
   clearError: () => {
