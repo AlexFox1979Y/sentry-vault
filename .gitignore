@@ -1,0 +1,28 @@
+# зависимости
+node_modules/
+
+# сборки
+dist/
+release/
+browser-extension/dist/
+browser-extension/firefox-signed/
+*.xpi
+
+# артефакты сборки/тестов
+*.log
+autoshot.png
+uitest-report.json
+builder-debug.yml
+*.tsbuildinfo
+
+# секреты и локальные настройки (ключи AMO, конфиги БД)
+.env
+.env.*
+!.env.example
+secrets.json
+
+# ОС и редакторы
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

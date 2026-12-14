@@ -1,0 +1,124 @@
+{
+  "name": "sentry-vault",
+  "productName": "Sentry Vault",
+  "version": "0.1.1",
+  "description": "Менеджер паролей для Windows: локальное шифрование AES-256-GCM, SQLite/MySQL, автозаполнение в браузере",
+  "main": "electron/main.cjs",
+  "author": {
+    "name": "SKSoft",
+    "email": "AlexFoxX1979@yandex.ru"
+  },
+  "license": "MIT",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AlexFox1979Y/sentry-vault.git"
+  },
+  "homepage": "https://github.com/AlexFox1979Y/sentry-vault#readme",
+  "bugs": {
+    "url": "https://github.com/AlexFox1979Y/sentry-vault/issues"
+  },
+  "scripts": {
+    "dev": "vite",
+    "prebuild": "node browser-extension/build.cjs",
+    "build": "tsc --noEmit && vite build",
+    "postbuild": "node browser-extension/sync-installed.cjs",
+    "start": "npm run build && electron .",
+    "start:nobuild": "electron .",
+    "icon": "electron scripts/render-icon.cjs",
+    "ext": "node browser-extension/build.cjs",
+    "xpi": "node browser-extension/build.cjs && node browser-extension/build-xpi.cjs",
+    "sign": "node browser-extension/fetch-signed.cjs",
+    "dist": "npm run build && electron-builder --win",
+    "dist:dir": "npm run build && electron-builder --win --dir",
+    "release": "npm run build && electron-builder --win --publish always",
+    "release:local": "npm run build && electron-builder --win"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.10.0",
+    "electron-updater": "^6.8.11",
+    "mysql2": "^3.11.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.3",
+    "autoprefixer": "^10.4.20",
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8",
+    "framer-motion": "^11.11.0",
+    "lucide-react": "^0.454.0",
+    "postcss": "^8.4.49",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tailwindcss": "^3.4.14",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.10"
+  },
+  "build": {
+    "appId": "com.sentryvault.app",
+    "productName": "Sentry Vault",
+    "executableName": "SentryVault",
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "browser-extension/dist",
+        "to": "browser-extension",
+        "filter": [
+          "**/*",
+          "!sentry-vault-*.xpi",
+          "!README.txt"
+        ]
+      },
+      {
+        "from": "browser-extension/firefox-signed",
+        "to": "browser-extension/firefox-signed",
+        "filter": [
+          "sentry-vault.xpi"
+        ]
+      }
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "include": "build/installer.nsh",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Sentry Vault",
+      "runAfterFinish": true,
+      "artifactName": "SentryVault-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "SentryVault-${version}-portable.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "AlexFox1979Y",
+        "repo": "sentry-vault",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "allowScripts": {
+    "electron@33.4.11": true,
+    "better-sqlite3@11.10.0": true
+  }
+}

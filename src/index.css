@@ -1,0 +1,378 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+
+  /* акцентная палитра (по умолчанию — индиго) */
+  --ac200: 199 210 254;
+  --ac300: 165 180 252;
+  --ac400: 129 140 248;
+  --ac500: 99 102 241;
+  --ac600: 79 70 229;
+  --ac700: 67 56 202;
+  --ac-from: 99 102 241;
+  --ac-to: 139 92 246;
+  --ac-to2: 217 70 239;
+  --ac-glow: rgba(99, 102, 241, 0.55);
+  --ac-ring: rgba(99, 102, 241, 0.16);
+}
+
+.light {
+  color-scheme: light;
+}
+
+/* ==========================================================================
+   Палитры тем — меняют акцентные цвета всего интерфейса через CSS-переменные
+   ========================================================================== */
+html[data-accent='violet'] {
+  --ac200: 221 214 254;
+  --ac300: 196 181 253;
+  --ac400: 167 139 250;
+  --ac500: 139 92 246;
+  --ac600: 124 58 237;
+  --ac700: 109 40 217;
+  --ac-from: 139 92 246;
+  --ac-to: 168 85 247;
+  --ac-to2: 217 70 239;
+  --ac-glow: rgba(139, 92, 246, 0.55);
+  --ac-ring: rgba(139, 92, 246, 0.16);
+}
+html[data-accent='emerald'] {
+  --ac200: 167 243 208;
+  --ac300: 110 231 183;
+  --ac400: 52 211 153;
+  --ac500: 16 185 129;
+  --ac600: 5 150 105;
+  --ac700: 4 120 87;
+  --ac-from: 16 185 129;
+  --ac-to: 52 211 153;
+  --ac-to2: 45 212 191;
+  --ac-glow: rgba(16, 185, 129, 0.5);
+  --ac-ring: rgba(16, 185, 129, 0.16);
+}
+html[data-accent='cyan'] {
+  --ac200: 165 243 252;
+  --ac300: 103 232 249;
+  --ac400: 34 211 238;
+  --ac500: 6 182 212;
+  --ac600: 8 145 178;
+  --ac700: 14 116 144;
+  --ac-from: 6 182 212;
+  --ac-to: 34 211 238;
+  --ac-to2: 56 189 248;
+  --ac-glow: rgba(6, 182, 212, 0.5);
+  --ac-ring: rgba(6, 182, 212, 0.16);
+}
+html[data-accent='rose'] {
+  --ac200: 254 205 211;
+  --ac300: 253 164 175;
+  --ac400: 251 113 133;
+  --ac500: 244 63 94;
+  --ac600: 225 29 72;
+  --ac700: 190 18 60;
+  --ac-from: 244 63 94;
+  --ac-to: 236 72 153;
+  --ac-to2: 249 168 212;
+  --ac-glow: rgba(244, 63, 94, 0.5);
+  --ac-ring: rgba(244, 63, 94, 0.16);
+}
+html[data-accent='amber'] {
+  --ac200: 253 230 138;
+  --ac300: 252 211 77;
+  --ac400: 251 191 36;
+  --ac500: 245 158 11;
+  --ac600: 217 119 6;
+  --ac700: 180 83 9;
+  --ac-from: 245 158 11;
+  --ac-to: 251 191 36;
+  --ac-to2: 251 146 60;
+  --ac-glow: rgba(245, 158, 11, 0.5);
+  --ac-ring: rgba(245, 158, 11, 0.16);
+}
+html[data-accent='slate'] {
+  --ac200: 203 213 225;
+  --ac300: 148 163 184;
+  --ac400: 100 116 139;
+  --ac500: 71 85 105;
+  --ac600: 51 65 85;
+  --ac700: 30 41 59;
+  --ac-from: 100 116 139;
+  --ac-to: 71 85 105;
+  --ac-to2: 51 65 85;
+  --ac-glow: rgba(100, 116, 139, 0.5);
+  --ac-ring: rgba(100, 116, 139, 0.16);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Тёмный фон приложения */
+.app-bg {
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgb(var(--ac500) / 0.16), transparent 60%),
+    radial-gradient(900px 500px at 10% 110%, rgb(var(--ac-to) / 0.10), transparent 55%),
+    linear-gradient(180deg, #070a13 0%, #0b0f1c 100%);
+}
+
+.light .app-bg {
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgb(var(--ac500) / 0.14), transparent 60%),
+    radial-gradient(900px 500px at 10% 110%, rgb(var(--ac-to) / 0.12), transparent 55%),
+    linear-gradient(180deg, #f4f6fb 0%, #e9ecf6 100%);
+}
+
+/* Плавающие светящиеся сферы на фоне — мягкий radial-gradient без filter:blur.
+   absolute, а не fixed: сферы должны обрезаться рамкой окна, когда уходят
+   за край во время блуждания. */
+.orb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform;
+}
+
+/* Скроллбары */
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 99px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.45);
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Регион перетаскивания окна */
+.drag {
+  -webkit-app-region: drag;
+}
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Какты (компоненты) лежат в @layer components — так утилиты Tailwind
+   (pl-9, pr-12, w-36, py-3.5 …) корректно переопределяют их. */
+@layer components {
+  /* Стеклянная карточка (без backdrop-filter — дорого при перерисовке) */
+  .glass {
+    background: rgba(15, 20, 36, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .light .glass {
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+  }
+
+  .glass-strong {
+    background: rgba(12, 16, 30, 0.95);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .light .glass-strong {
+    background: rgba(255, 255, 255, 0.97);
+    border: 1px solid rgba(15, 23, 42, 0.12);
+  }
+
+  /* Input — базовый */
+  .field {
+    @apply w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm outline-none text-slate-100 placeholder-slate-500 transition-all duration-200;
+  }
+  .field:focus {
+    @apply border-vault-500/70 bg-white/[0.07];
+    box-shadow: 0 0 0 4px var(--ac-ring);
+  }
+  .light .field {
+    @apply border-slate-300 bg-white text-slate-800 placeholder-slate-400;
+  }
+  .light .field:focus {
+    @apply border-vault-500/70;
+    box-shadow: 0 0 0 4px var(--ac-ring);
+  }
+  .field-error {
+    border-color: rgba(244, 63, 94, 0.8);
+  }
+
+  /* Нативные выпадающие списки <select>: список рисует сам Chromium, и он
+     не берёт фон из .field. Без явных правил в светлой теме получался тёмный
+     список с тёмным текстом (нечитаемо). */
+  select.field option {
+    background-color: #0b0f1c;
+    color: #e2e8f0;
+  }
+  .light select.field option {
+    background-color: #ffffff;
+    color: #1e293b;
+  }
+  .light select.field option:checked {
+    background-color: rgb(var(--ac600));
+    color: #ffffff;
+  }
+
+  /* Дорожка круговых индикаторов (SVG): белая на тёмном фоне, в светлой теме
+     её не видно — переопределяем через класс. */
+  .ring-track {
+    stroke: rgba(255, 255, 255, 0.14);
+  }
+  .light .ring-track {
+    stroke: rgba(15, 23, 42, 0.16);
+  }
+
+  /* Кнопка с градиентом */
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 select-none;
+    background: linear-gradient(135deg, rgb(var(--ac-from)) 0%, rgb(var(--ac-to)) 100%);
+    box-shadow: 0 10px 26px -8px var(--ac-glow);
+  }
+  .btn-primary:hover:not(:disabled) {
+    filter: brightness(1.12);
+    transform: translateY(-1px);
+  }
+  .btn-primary:active:not(:disabled) {
+    transform: translateY(0) scale(0.98);
+  }
+  .btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+/* Тень, анимация появления */
+.mono {
+  font-family: 'JetBrains Mono', 'Consolas', monospace;
+  letter-spacing: 0.08em;
+}
+
+.text-gradient {
+  background: linear-gradient(120deg, rgb(var(--ac300)), rgb(var(--ac-to)), rgb(var(--ac-to2)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Рябь копирования */
+@keyframes ripple {
+  0% {
+    box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.5);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgba(99, 102, 241, 0);
+  }
+}
+.ripple-once {
+  animation: ripple 0.6s ease-out;
+}
+
+/* Индикатор надёжности пароля */
+.strength-0 { background: #f43f5e; }
+.strength-1 { background: #fb923c; }
+.strength-2 { background: #fbbf24; }
+.strength-3 { background: #a3e635; }
+.strength-4 { background: #34d399; }
+
+/* Лёгкое «качание» при неверном пароле */
+@keyframes shake-x {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-10px); }
+  40% { transform: translateX(9px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(4px); }
+}
+.animate-shake {
+  animation: shake-x 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.selectable {
+  user-select: text;
+}
+
+/* ==========================================================================
+   Светлая тема: переопределяем тёмные текст/поверхности на читаемые.
+   Аккуратно: не трогаем .text-white (он на цветных кнопках/аватарах).
+   ========================================================================== */
+.light .text-slate-100 { color: #1e293b; }
+.light .text-slate-200 { color: #334155; }
+.light .text-slate-300 { color: #475569; }
+.light .text-slate-400 { color: #64748b; }
+.light .text-slate-500 { color: #64748b; }
+/* было #94a3b8 — на светлом фоне контраст ~2.5:1, текст почти не читался */
+.light .text-slate-600 { color: #64748b; }
+
+.light .text-vault-200 { color: rgb(var(--ac600)); }
+.light .text-vault-300 { color: rgb(var(--ac600)); }
+.light .text-vault-400 { color: rgb(var(--ac600)); }
+
+/* Активная «таблетка» переключателя (Segmented) в светлой теме: полупрозрачный
+   акцент на белом давал бледно-лиловый фон с белым текстом (контраст ~3:1).
+   Делаем фон насыщенным — белый текст читается уверенно. */
+.light .bg-vault-500\/80 { background-color: rgb(var(--ac600)); }
+
+.light .text-emerald-300,
+.light .text-emerald-400 { color: #059669; }
+.light .text-rose-200,
+.light .text-rose-300,
+.light .text-rose-400 { color: #e11d48; }
+.light .text-amber-300,
+.light .text-amber-400 { color: #d97706; }
+/* вариант с прозрачностью (text-amber-400/80) — селектор с /80 иначе не совпадает */
+.light .text-amber-300\/90 { color: #b45309; }
+.light .text-amber-400\/80 { color: #d97706; }
+.light .text-cyan-300 { color: #0891b2; }
+
+/* Белые подложки/рамки (rgba(255…) на светлом фоне) → тёмные полупрозрачные */
+.light .bg-white\/\[\.015\] { background-color: rgba(15, 23, 42, 0.025); }
+.light .bg-white\/\[\.02\]  { background-color: rgba(15, 23, 42, 0.03); }
+.light .bg-white\/\[\.03\]  { background-color: rgba(15, 23, 42, 0.04); }
+.light .bg-white\/\[\.04\]  { background-color: rgba(15, 23, 42, 0.05); }
+.light .bg-white\/\[\.05\]  { background-color: rgba(15, 23, 42, 0.06); }
+.light .bg-white\/\[\.06\]  { background-color: rgba(15, 23, 42, 0.07); }
+.light .bg-white\/\[\.07\]  { background-color: rgba(15, 23, 42, 0.08); }
+.light .bg-white\/\[\.08\]  { background-color: rgba(15, 23, 42, 0.09); }
+.light .bg-white\/10        { background-color: rgba(15, 23, 42, 0.08); }
+.light .bg-white\/12        { background-color: rgba(15, 23, 42, 0.1); }
+
+.light .border-white\/\[\.05\] { border-color: rgba(15, 23, 42, 0.07); }
+.light .border-white\/\[\.06\] { border-color: rgba(15, 23, 42, 0.08); }
+.light .border-white\/\[\.07\] { border-color: rgba(15, 23, 42, 0.1); }
+.light .border-white\/\[\.08\] { border-color: rgba(15, 23, 42, 0.12); }
+.light .border-white\/10       { border-color: rgba(15, 23, 42, 0.14); }
+.light .border-white\/12       { border-color: rgba(15, 23, 42, 0.16); }
+.light .border-white\/20       { border-color: rgba(15, 23, 42, 0.26); }
+
+/* hover-состояния в светлой теме */
+.light .hover\:bg-white\/\[\.05\]:hover,
+.light .hover\:bg-white\/\[\.06\]:hover,
+.light .hover\:bg-white\/\[\.07\]:hover,
+.light .hover\:bg-white\/\[\.08\]:hover,
+.light .hover\:bg-white\/10:hover {
+  background-color: rgba(15, 23, 42, 0.08);
+}
+.light .hover\:border-white\/20:hover { border-color: rgba(15, 23, 42, 0.24); }
+
+/* Иконки/кнопки: hover-текст не должен становиться белым на светлом */
+.light .hover\:text-white:hover { color: #0f172a; }
+.light .hover\:text-slate-100:hover { color: #0f172a; }
+.light .hover\:text-slate-200:hover { color: #1e293b; }
+.light .hover\:text-slate-300:hover { color: #334155; }
