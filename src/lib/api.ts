@@ -5,6 +5,7 @@ import type {
   BrowserEntry,
   DbConfig,
   DbResult,
+  DialogRequest,
   ImportPreview,
   ImportResult,
   ImportSource,
@@ -120,7 +121,12 @@ export interface SvApi {
   activity: {
     ping: () => Promise<boolean>
   }
+  // Тематические диалоги, запрошенные из main-процесса
+  dialog: {
+    respond: (id: number, ok: boolean) => void
+  }
   events: {
+    onDialogRequest: (fn: (req: DialogRequest) => void) => () => void
     onLock: (fn: () => void) => () => void
     onUnlock: (fn: () => void) => () => void
     onDbChanged: (fn: (d: { mode: string; firstRun: boolean }) => void) => () => void

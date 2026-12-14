@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { Button, Field, IconButton, Modal, ModalHeader, Segmented, Toggle, StrengthBar, useAutoFocus } from '@/components/ui'
 import { AboutButton } from '@/components/AboutDialog'
+import { useConfirm } from '@/components/Dialog'
 import { useActions } from '@/store/store'
 import { sv } from '@/lib/sv'
 import type { BridgeInfo, DbConfig, ImportPreview, ImportSource, ProfileEntry, StorageMode } from '@/lib/types'
@@ -98,6 +99,7 @@ export function SettingsView({ onClose, onOpenAbout }: { onClose: () => void; on
     state, set, saveAppSettings, lockNow, toast, connectDb, refresh,
     switchProfile, createProfile, renameProfile, setGuestProfile, removeProfile, wipeLocalData,
   } = useActions()
+  const confirm = useConfirm()
   const app = state.settings
   const prof = state.profile
 
@@ -198,9 +200,15 @@ export function SettingsView({ onClose, onOpenAbout }: { onClose: () => void; on
 
   async function doRemoveProfile(p: ProfileEntry) {
     if (profBusy) return
-    const ok = window.confirm(
-      `Удалить хранилище «${p.name}» вместе с локальными данными?\n\nУдалённая база (MySQL) останется нетронутой.`,
-    )
+    const ok = await confirm({
+      tone: 'danger',
+      danger: true,
+      title: `Удалить хранилище «${p.name}»?`,
+      message: 'Локальные данные этого хранилища будут удалены с компьютера',
+      detail: 'Удалённая база (MySQL) останется нетронутой.',
+      confirmLabel: 'Удалить',
+      cancelLabel: 'Отмена',
+    })
     if (!ok) return
     setProfBusy('remove')
     const r = await removeProfile(p.id)
@@ -211,11 +219,17 @@ export function SettingsView({ onClose, onOpenAbout }: { onClose: () => void; on
   // Стираем только локальное: SQLite-копию и файл подключения с паролем к MySQL
   async function doWipeLocal() {
     if (profBusy) return
-    const ok = window.confirm(
-      'Стереть локальные данные этого хранилища?\n\n' +
+    const ok = await confirm({
+      tone: 'warning',
+      danger: true,
+      title: 'Стереть локальные данные?',
+      message: 'Локальная копия SQLite и сохранённые настройки подключения будут удалены',
+      detail:
         'Будут удалены локальная копия SQLite и сохранённые настройки подключения (включая пароль к MySQL). ' +
         'Удалённая база останется нетронутой, но при следующем входе её нужно будет указать заново.',
-    )
+      confirmLabel: 'Стереть',
+      cancelLabel: 'Отмена',
+    })
     if (!ok) return
     setProfBusy('wipe')
     const r = await wipeLocalData()
@@ -230,9 +244,17 @@ export function SettingsView({ onClose, onOpenAbout }: { onClose: () => void; on
   async function doGuest(v: boolean) {
     if (profBusy) return
     if (v) {
-      const ok = window.confirm(
-        'Режим «Чужой ПК».\n\nПри закрытии приложения локальная база, настройки подключения и профиль будут удалены. Записи в удалённой базе (MySQL) останутся.',
-      )
+      const ok = await confirm({
+        tone: 'warning',
+        danger: true,
+        title: 'Режим «Чужой ПК»',
+        message: 'Локальные данные будут удалены при выходе',
+        detail:
+          'При закрытии приложения локальная база, настройки подключения и профиль будут удалены. ' +
+          'Записи в удалённой базе (MySQL) останутся.',
+        confirmLabel: 'Включить режим',
+        cancelLabel: 'Отмена',
+      })
       if (!ok) return
     }
     setProfBusy('guest')

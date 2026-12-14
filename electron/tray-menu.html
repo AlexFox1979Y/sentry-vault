@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+  <title>sv-tray-menu</title>
+  <style>
+    :root {
+      --accent: 99 102 241;
+      --accent2: 139 92 246;
+      --accent-text: 165 180 252;
+      color-scheme: dark;
+    }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+    }
+    body {
+      padding: 10px; /* поля под мягкую тень карточки */
+      box-sizing: border-box;
+      font-family: 'Segoe UI Variable Text', 'Segoe UI', 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      cursor: default;
+    }
+    .card {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 6px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(19, 24, 43, 0.985) 0%, rgba(11, 15, 28, 0.99) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      box-shadow:
+        0 18px 44px rgba(0, 0, 0, 0.62),
+        0 2px 8px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      animation: menu-in 0.15s cubic-bezier(0.2, 0.8, 0.2, 1);
+      transform-origin: bottom center;
+    }
+    @keyframes menu-in {
+      from { opacity: 0; transform: translateY(5px) scale(0.97); }
+      to { opacity: 1; transform: none; }
+    }
+    .head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 8px 8px;
+    }
+    .brand-tile {
+      width: 26px;
+      height: 26px;
+      flex: none;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      background: linear-gradient(135deg, rgb(var(--accent)) 0%, rgb(var(--accent2)) 100%);
+      box-shadow: 0 4px 12px -3px rgb(var(--accent) / 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    .brand-tile svg { width: 15px; height: 15px; }
+    .brand-text { min-width: 0; flex: 1; }
+    .brand-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: #f1f5f9;
+      letter-spacing: 0.01em;
+      line-height: 1.2;
+    }
+    .brand-state {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 1px;
+      font-size: 10.5px;
+      color: #94a3b8;
+      line-height: 1.3;
+    }
+    .dot { width: 6px; height: 6px; border-radius: 999px; flex: none; }
+    .dot.locked { background: #fbbf24; box-shadow: 0 0 8px rgba(251, 191, 36, 0.6); }
+    .dot.unlocked { background: #34d399; box-shadow: 0 0 8px rgba(52, 211, 153, 0.6); }
+    .sep {
+      height: 1px;
+      margin: 5px 8px;
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      box-sizing: border-box;
+      margin: 1px 0;
+      padding: 8px 9px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: #cbd5e1;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      text-align: left;
+      outline: none;
+      cursor: default;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .item .ic {
+      width: 16px;
+      height: 16px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      color: #64748b;
+      transition: color 0.12s ease;
+    }
+    .item .ic svg { width: 15px; height: 15px; }
+    .item:hover:not(.disabled),
+    .item:focus-visible:not(.disabled) {
+      background: rgba(255, 255, 255, 0.07);
+      color: #f8fafc;
+    }
+    .item:hover:not(.disabled) .ic,
+    .item:focus-visible:not(.disabled) .ic { color: rgb(var(--accent-text)); }
+    .item:focus-visible { box-shadow: inset 0 0 0 1px rgb(var(--accent) / 0.55); }
+    .item.disabled { color: #475569; }
+    .item.disabled .ic { color: #334155; }
+    .item.danger { color: #fda4af; }
+    .item.danger .ic { color: #fb7185; opacity: 0.85; }
+    .item.danger:hover,
+    .item.danger:focus-visible { background: rgba(244, 63, 94, 0.14); color: #fecdd3; }
+    .item.danger:hover .ic,
+    .item.danger:focus-visible .ic { color: #fda4af; opacity: 1; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .card { animation: none; }
+      .item, .item .ic { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card" id="card" role="menu" aria-label="Sentry Vault">
+    <div class="head">
+      <span class="brand-tile" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3.2 19 6v5.4c0 4.3-2.8 7.6-7 9.4-4.2-1.8-7-5.1-7-9.4V6l7-2.8z" />
+          <path d="m9 12 2.2 2.2L15.2 10" />
+        </svg>
+      </span>
+      <div class="brand-text">
+        <div class="brand-name">Sentry Vault</div>
+        <div class="brand-state"><span class="dot locked" id="stateDot"></span><span id="stateLabel">Заблокировано</span></div>
+      </div>
+    </div>
+    <div class="sep"></div>
+    <div id="items"></div>
+  </div>
+
+  <script>
+    // Цвета акцентов — те же, что в интерфейсе (src/index.css, data-accent)
+    var ACCENTS = {
+      indigo: { a: '99 102 241', b: '139 92 246', t: '165 180 252' },
+      violet: { a: '139 92 246', b: '217 70 239', t: '196 181 253' },
+      emerald: { a: '16 185 129', b: '52 211 153', t: '110 231 183' },
+      cyan: { a: '6 182 212', b: '56 189 248', t: '103 232 249' },
+      rose: { a: '244 63 94', b: '236 72 153', t: '253 164 175' },
+      amber: { a: '245 158 11', b: '251 146 60', t: '252 211 77' },
+      slate: { a: '100 116 139', b: '71 85 105', t: '148 163 184' }
+    }
+
+    // Иконки в стиле lucide (24×24, обводка)
+    var ICONS = {
+      window: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18"/><path d="M6.5 6.5h.01M9.5 6.5h.01"/>',
+      lock: '<rect x="4" y="10.6" width="16" height="10.2" rx="2.7"/><path d="M7.6 10.6V8a4.4 4.4 0 0 1 8.8 0v2.6"/><path d="M12 14.6v2.4"/>',
+      unlock: '<rect x="4" y="10.6" width="16" height="10.2" rx="2.7"/><path d="M7.6 10.6V8a4.4 4.4 0 0 1 8.3-1.8"/>',
+      settings: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+      info: '<circle cx="12" cy="12" r="9.2"/><path d="M12 16.4v-4.6M12 8h.01"/>',
+      quit: '<path d="M9.5 21h-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 16.5l4.5-4.5L16 7.5"/><path d="M20.5 12H9.5"/>'
+    }
+
+    var api = window.trayApi
+    var card = document.getElementById('card')
+    var itemsEl = document.getElementById('items')
+    var stateDot = document.getElementById('stateDot')
+    var stateLabel = document.getElementById('stateLabel')
+
+    function enabledItems() {
+      return Array.prototype.slice.call(itemsEl.querySelectorAll('.item:not(.disabled)'))
+    }
+
+    function render(model) {
+      var acc = ACCENTS[model.accent] || ACCENTS.indigo
+      var root = document.documentElement.style
+      root.setProperty('--accent', acc.a)
+      root.setProperty('--accent2', acc.b)
+      root.setProperty('--accent-text', acc.t)
+
+      // шапка: состояние хранилища
+      var locked = !!model.locked
+      stateDot.className = 'dot ' + (locked ? 'locked' : 'unlocked')
+      stateLabel.textContent = locked ? 'Хранилище заблокировано' : 'Хранилище разблокировано'
+
+      itemsEl.textContent = ''
+      ;(model.items || []).forEach(function (it) {
+        if (it.sep) {
+          var sep = document.createElement('div')
+          sep.className = 'sep'
+          itemsEl.appendChild(sep)
+          return
+        }
+        var btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = 'item' + (it.danger ? ' danger' : '') + (it.disabled ? ' disabled' : '')
+        btn.setAttribute('role', 'menuitem')
+        btn.dataset.action = it.action || ''
+        btn.disabled = !!it.disabled
+
+        var ic = document.createElement('span')
+        ic.className = 'ic'
+        ic.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[it.icon] || '') + '</svg>'
+        var lbl = document.createElement('span')
+        lbl.className = 'lbl'
+        lbl.textContent = it.label
+        btn.appendChild(ic)
+        btn.appendChild(lbl)
+
+        btn.addEventListener('click', function () {
+          if (btn.disabled) return
+          api.act(it.action)
+        })
+        itemsEl.appendChild(btn)
+      })
+
+      // сообщаем фактический размер карточки (с полями под тень) — по нему
+      // main ставит окно ровно над значком трея
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          api.size(Math.ceil(card.offsetHeight + 20))
+        })
+      })
+    }
+
+    // клавиатура: стрелки, Home/End, Escape
+    window.addEventListener('keydown', function (e) {
+      var key = e.key
+      if (key === 'Escape') {
+        e.preventDefault()
+        api.act('close')
+        return
+      }
+      if (key === 'Tab') {
+        e.preventDefault()
+        return
+      }
+      if (key !== 'ArrowDown' && key !== 'ArrowUp' && key !== 'Home' && key !== 'End') return
+      e.preventDefault()
+      var list = enabledItems()
+      if (!list.length) return
+      var idx = list.indexOf(document.activeElement)
+      if (key === 'ArrowDown') idx = idx < 0 ? 0 : (idx + 1) % list.length
+      else if (key === 'ArrowUp') idx = idx < 0 ? list.length - 1 : (idx - 1 + list.length) % list.length
+      else if (key === 'Home') idx = 0
+      else if (key === 'End') idx = list.length - 1
+      list[idx].focus()
+    })
+
+    api.onModel(render)
+  </script>
+</body>
+</html>

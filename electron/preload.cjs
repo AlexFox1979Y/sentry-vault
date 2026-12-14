@@ -116,7 +116,14 @@ const api = {
     ping: () => invoke('activity:ping'),
   },
 
+  // Ответ на тематический диалог, показанный в окне по запросу main
+  dialog: {
+    respond: (id, ok) => ipcRenderer.send('dialog:respond', id, !!ok),
+  },
+
   events: {
+    // main просит показать подтверждение/сообщение в стиле приложения
+    onDialogRequest: (fn) => on('dialog:request', fn),
     onLock: (fn) => on('session:locked', fn),
     onUnlock: (fn) => on('session:unlocked', fn),
     onDbChanged: (fn) => on('db:changed', fn),

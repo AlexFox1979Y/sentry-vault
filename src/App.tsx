@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ShieldCheck, Check, AlertTriangle, Info, X, Trash2, Lock } from 'lucide-react'
 import { Logo, usePrefersReducedMotion } from '@/components/ui'
 import { StoreProvider, useActions, useStore } from '@/store/store'
+import { DialogProvider } from '@/components/Dialog'
 import { sv } from '@/lib/sv'
 import { TitleBar } from '@/components/TitleBar'
 import { Splash } from '@/components/Splash'
@@ -333,7 +334,9 @@ function AppShell() {
 export default function App() {
   return (
     <StoreProvider>
-      <AppShell />
+      <DialogProvider>
+        <AppShell />
+      </DialogProvider>
     </StoreProvider>
   )
 }

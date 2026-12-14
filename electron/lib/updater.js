@@ -11,6 +11,8 @@ const path = require('node:path')
 let inited = false
 let send = () => {}
 let isQuitting = () => false
+// ask — показать сообщение в окне приложения (тематический диалог из main)
+let ask = null
 let updater = null
 
 // Состояние для интерфейса. Наружу отдаём простые поля, без объектов updater.
@@ -48,6 +50,7 @@ function init(opts) {
   inited = true
   send = (opts && opts.send) || send
   isQuitting = (opts && opts.isQuitting) || isQuitting
+  ask = (opts && opts.ask) || null
   state.currentVersion = currentVersion()
 
   const au = loadUpdater()
@@ -106,12 +109,23 @@ async function check(silent) {
     const msg = (e && e.message) || 'Не удалось проверить обновления'
     push({ status: 'error', error: msg })
     if (!silent) {
-      dialog.showMessageBox({
-        type: 'warning',
+      const opts = {
+        kind: 'alert',
+        tone: 'warning',
         title: 'Обновление',
         message: 'Не удалось проверить обновления',
         detail: msg,
-      })
+        confirmLabel: 'Понятно',
+      }
+      // в окне приложения — тематический диалог, без окна — системный
+      if (ask) ask(opts)
+      else
+        dialog.showMessageBox({
+          type: 'warning',
+          title: opts.title,
+          message: opts.message,
+          detail: opts.detail,
+        })
     }
     return state
   }

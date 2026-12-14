@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { ChevronDown, Laptop, Loader2, Plus, Trash2 } from 'lucide-react'
 import { IconButton } from '@/components/ui'
+import { useConfirm } from '@/components/Dialog'
 import { useActions } from '@/store/store'
 
 // Выбор локального хранилища (профиля). Показывается на экране блокировки и
@@ -8,6 +9,7 @@ import { useActions } from '@/store/store'
 // мастер-пароль, поэтому переключаться между ними можно без выхода из окна.
 export function ProfilePicker({ disabled = false }: { disabled?: boolean }) {
   const { state, switchProfile, createProfile, removeProfile } = useActions()
+  const confirm = useConfirm()
   const prof = state.profile
   const [busy, setBusy] = useState<string | null>(null)
 
@@ -29,9 +31,15 @@ export function ProfilePicker({ disabled = false }: { disabled?: boolean }) {
 
   async function onRemove() {
     if (!prof || busy || disabled) return
-    const ok = window.confirm(
-      `Удалить хранилище «${prof.name}» вместе с локальными данными?\n\nУдалённая база (MySQL) останется нетронутой.`,
-    )
+    const ok = await confirm({
+      tone: 'danger',
+      danger: true,
+      title: `Удалить хранилище «${prof.name}»?`,
+      message: 'Локальные данные этого хранилища будут удалены с компьютера',
+      detail: 'Удалённая база (MySQL) останется нетронутой.',
+      confirmLabel: 'Удалить',
+      cancelLabel: 'Отмена',
+    })
     if (!ok) return
     setBusy('remove')
     await removeProfile(prof.id || undefined)

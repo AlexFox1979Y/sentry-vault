@@ -126,28 +126,98 @@ function wipeGuestData() {
   }
 }
 
+// Тематические диалоги main → renderer.
+//
+// Вместо системных окон Windows (светлых и чужих по стилю) main просит
+// renderer показать модальное окно в теме приложения и ждёт ответ по id.
+// Если окно ещё не загрузилось или недоступно — откатываемся на нативный
+// диалог, чтобы подтверждение никогда не потерялось.
+let dialogSeq = 0
+const pendingAsks = new Map()
+
+function askNative(opts) {
+  return new Promise((resolve) => {
+    const box = {
+      type: opts.danger || opts.tone === 'danger' || opts.tone === 'warning' ? 'warning' : 'info',
+      title: opts.title || 'Sentry Vault',
+      message: opts.message || opts.title || '',
+      detail: opts.detail || '',
+      buttons: opts.kind === 'alert' ? [opts.confirmLabel || 'Понятно'] : [opts.confirmLabel || 'OK', opts.cancelLabel || 'Отмена'],
+      defaultId: 0,
+      cancelId: opts.kind === 'alert' ? 0 : 1,
+      noLink: true,
+    }
+    const p = mainWindow && !mainWindow.isDestroyed()
+      ? dialog.showMessageBox(mainWindow, box)
+      : dialog.showMessageBox(box)
+    p.then((r) => resolve(r.response === 0)).catch(() => resolve(false))
+  })
+}
+
+function askWindow(opts) {
+  const ready = mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoading()
+  if (!ready) return askNative(opts)
+  return new Promise((resolve) => {
+    const id = ++dialogSeq
+    pendingAsks.set(id, resolve)
+    // если окно свёрнуто в трей — показываем, иначе пользователь не увидит вопрос
+    if (!mainWindow.isVisible()) showWindow()
+    mainWindow.webContents.send('dialog:request', {
+      id,
+      kind: opts.kind === 'alert' ? 'alert' : 'confirm',
+      tone: opts.tone || 'info',
+      title: opts.title || '',
+      message: opts.message || '',
+      detail: opts.detail || '',
+      confirmLabel: opts.confirmLabel || '',
+      cancelLabel: opts.cancelLabel || '',
+      danger: !!opts.danger,
+    })
+  })
+}
+
+ipcMain.on('dialog:respond', (_e, id, ok) => {
+  const resolve = pendingAsks.get(id)
+  if (!resolve) return
+  pendingAsks.delete(id)
+  resolve(!!ok)
+})
+
+// окно закрылось, пока вопрос был на экране — считаем это отменой
+function cancelPendingAsks() {
+  for (const resolve of pendingAsks.values()) resolve(false)
+  pendingAsks.clear()
+}
+
 // Единая точка выхода: гость спрашивает подтверждение и стирает данные.
-function requestQuit(opts = {}) {
+let quitAsking = false
+async function requestQuit(opts = {}) {
   if (quitting) {
     app.quit()
     return { ok: true }
   }
   if (profile.isGuest()) {
     if (!opts.silent) {
-      const box = {
-        type: 'warning',
-        title: 'Режим «Чужой ПК»',
-        message: 'Локальные данные будут удалены',
-        detail:
-          'При выходе будут стёрты локальная база, настройки подключения и профиль этого сеанса.\n' +
-          'Записи в удалённой базе (MySQL) останутся на месте.',
-        buttons: ['Выйти и удалить', 'Отмена'],
-        defaultId: 0,
-        cancelId: 1,
-        noLink: true,
+      if (quitAsking) return { ok: false, cancelled: true }
+      quitAsking = true
+      let ok = false
+      try {
+        ok = await askWindow({
+          kind: 'confirm',
+          tone: 'warning',
+          danger: true,
+          title: 'Режим «Чужой ПК»',
+          message: 'Локальные данные будут удалены',
+          detail:
+            'При выходе будут стёрты локальная база, настройки подключения и профиль этого сеанса.\n' +
+            'Записи в удалённой базе (MySQL) останутся на месте.',
+          confirmLabel: 'Выйти и удалить',
+          cancelLabel: 'Отмена',
+        })
+      } finally {
+        quitAsking = false
       }
-      const r = mainWindow ? dialog.showMessageBoxSync(mainWindow, box) : dialog.showMessageBoxSync(box)
-      if (r !== 0) return { ok: false, cancelled: true }
+      if (!ok) return { ok: false, cancelled: true }
     }
     wipeGuestData()
   }
@@ -201,6 +271,7 @@ function createWindow() {
   mainWindow.on('unmaximize', () => mainWindow.webContents.send('window:maximized', false))
   mainWindow.on('closed', () => {
     service.lockSession()
+    cancelPendingAsks()
     mainWindow = null
     tray.refresh()
   })
@@ -230,6 +301,9 @@ function createWindow() {
     if (settings.read().app.lockOnMini || false) service.lockSession()
   })
   mainWindow.on('blur', () => {
+    // меню трея — отдельное окно: пока оно открыто, окно приложения
+    // «теряет фокус» штатно, и блокировать из-за этого нельзя
+    if (tray.isMenuVisible()) return
     if (settings.read().app.lockOnBlur) service.lockSession()
   })
 }
@@ -585,9 +659,18 @@ app.whenReady().then(async () => {
   tray.create({
     isLocked: () => service.isLocked(),
     isVisible: () => !!(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()),
+    // акцент темы — чтобы меню трея было в цвет интерфейса
+    accent: () => {
+      try {
+        return settings.read().app.accent || 'indigo'
+      } catch {
+        return 'indigo'
+      }
+    },
     show: () => showWindow(),
     toggle: () => toggleWindow(),
     lock: () => service.lockSession(),
+    touch: () => service.bumpActivity(),
     settings: () => showWindow('settings'),
     about: () => {
       showWindow()
@@ -600,7 +683,11 @@ app.whenReady().then(async () => {
   global.__svTray = tray.exists()
 
   // автообновление: тихая проверка после старта, только в собранном приложении
-  updater.init({ send: (channel, data) => sendToWindow(channel, data), isQuitting: () => quitting })
+  updater.init({
+    send: (channel, data) => sendToWindow(channel, data),
+    isQuitting: () => quitting,
+    ask: (opts) => askWindow(opts),
+  })
 
   // локальный HTTP-мост для автозаполнения в браузере
   try {
@@ -623,7 +710,7 @@ app.whenReady().then(async () => {
   }
   if (process.env.SV_FLOW) {
     try {
-      require(process.env.SV_FLOW).run({ getWindow: () => mainWindow, service, app, path, profile, settings, db, vault })
+      require(process.env.SV_FLOW).run({ getWindow: () => mainWindow, service, app, path, profile, settings, db, vault, tray, ask: askWindow })
     } catch (e) {
       console.error('SV_FLOW error:', e)
     }

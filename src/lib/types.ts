@@ -249,3 +249,16 @@ export interface ImportResult {
   tag?: string
   error?: string
 }
+
+// Запрос на тематический диалог из main-процесса (dialog:request)
+export interface DialogRequest {
+  id: number
+  kind: 'alert' | 'confirm'
+  tone?: 'info' | 'warning' | 'danger' | 'success'
+  title?: string
+  message?: string
+  detail?: string
+  confirmLabel?: string
+  cancelLabel?: string
+  danger?: boolean
+}

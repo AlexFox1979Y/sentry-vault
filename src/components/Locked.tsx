@@ -3,10 +3,12 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Eye, EyeOff, KeyRound, Loader2, Timer, ShieldAlert, Laptop } from 'lucide-react'
 import { Button, LogoHero, useAutoFocus } from '@/components/ui'
 import { ProfilePicker } from '@/components/ProfilePicker'
+import { useConfirm } from '@/components/Dialog'
 import { useActions } from '@/store/store'
 
 export function Locked() {
   const { unlock, dbMode, state, setGuestProfile } = useActions()
+  const confirm = useConfirm()
   const prof = state.profile
   const [profBusy, setProfBusy] = useState(false)
   const [pw, setPw] = useState('')
@@ -75,10 +77,24 @@ export function Locked() {
   async function onGuest(v: boolean) {
     if (profBusy) return
     if (v) {
-      const ok = window.confirm(
-        'Режим «Чужой ПК».\n\nПри закрытии приложения локальная база, настройки подключения и этот профиль будут удалены. Записи в удалённой базе (MySQL) останутся нетронутыми.',
-      )
-      if (!ok) return
+      // busy на время вопроса: заодно возвращает чекбокс к значению из
+      // профиля, если пользователь отменил подтверждение
+      setProfBusy(true)
+      const ok = await confirm({
+        tone: 'warning',
+        danger: true,
+        title: 'Режим «Чужой ПК»',
+        message: 'Локальные данные будут удалены при выходе',
+        detail:
+          'При закрытии приложения локальная база, настройки подключения и этот профиль будут удалены. ' +
+          'Записи в удалённой базе (MySQL) останутся нетронутыми.',
+        confirmLabel: 'Включить режим',
+        cancelLabel: 'Отмена',
+      })
+      if (!ok) {
+        setProfBusy(false)
+        return
+      }
     }
     setProfBusy(true)
     await setGuestProfile(v)
