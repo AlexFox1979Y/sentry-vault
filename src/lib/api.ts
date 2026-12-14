@@ -10,6 +10,8 @@ import type {
   ImportSource,
   InstallResult,
   ListItem,
+  ProfileEntry,
+  ProfileInfo,
   SyncStatus,
   UnlockResult,
   UpdateState,
@@ -33,6 +35,17 @@ export interface SvApi {
   sync: {
     now: () => Promise<{ ok: boolean; offline?: boolean; busy?: boolean }>
     status: () => Promise<SyncStatus>
+  }
+  // Профили (локальные хранилища) и режим «Чужой ПК»
+  profile: {
+    info: () => Promise<ProfileInfo>
+    create: (opts?: { name?: string; guest?: boolean }) => Promise<{ ok: boolean; profile?: ProfileEntry; error?: string }>
+    switch: (id: string) => Promise<{ ok: boolean; error?: string; same?: boolean }>
+    rename: (name: string, id?: string) => Promise<{ ok: boolean; error?: string; profile?: ProfileEntry }>
+    setGuest: (guest: boolean) => Promise<{ ok: boolean; error?: string; profile?: ProfileEntry }>
+    remove: (id?: string) => Promise<{ ok: boolean; error?: string; profiles?: ProfileEntry[] }>
+    wipeLocal: (opts?: { keep?: string[] }) => Promise<{ ok: boolean; removed?: string[]; error?: string }>
+    quitWithWipe: () => Promise<{ ok: boolean; cancelled?: boolean }>
   }
   bridge: {
     info: () => Promise<BridgeInfo>
@@ -119,5 +132,7 @@ export interface SvApi {
     onNavigate: (fn: (screen: string) => void) => () => void
     // прогресс автообновления
     onUpdate: (fn: (s: UpdateState) => void) => () => void
+    // сменился профиль или его локальные данные
+    onProfileChanged: (fn: () => void) => () => void
   }
 }

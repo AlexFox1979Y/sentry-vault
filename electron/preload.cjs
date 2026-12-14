@@ -29,6 +29,18 @@ const api = {
     status: () => invoke('sync:status'),
   },
 
+  // Профили (локальные хранилища) и режим «Чужой ПК»
+  profile: {
+    info: () => invoke('profile:info'),
+    create: (opts) => invoke('profile:create', opts),
+    switch: (id) => invoke('profile:switch', id),
+    rename: (name, id) => invoke('profile:rename', name, id),
+    setGuest: (guest) => invoke('profile:setGuest', guest),
+    remove: (id) => invoke('profile:remove', id),
+    wipeLocal: (opts) => invoke('profile:wipeLocal', opts),
+    quitWithWipe: () => invoke('app:quit-with-wipe'),
+  },
+
   bridge: {
     info: () => invoke('bridge:info'),
     regenerateToken: () => invoke('bridge:regenerateToken'),
@@ -113,6 +125,8 @@ const api = {
     onAbout: (fn) => on('app:about', fn),
     onNavigate: (fn) => on('app:navigate', fn),
     onUpdate: (fn) => on('update:status', fn),
+    // сменился профиль (или его локальные данные) — renderer перечитывает состояние
+    onProfileChanged: (fn) => on('app:profileChanged', fn),
   },
 
   // dev-флаги (SV_AUTOSHOT) — только для автоматической проверки UI

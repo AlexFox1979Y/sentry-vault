@@ -151,6 +151,27 @@ export interface AppState {
     ssl: boolean
     hasPassword?: boolean
   }
+  // активный профиль (локальное хранилище) и список профилей
+  profile?: ProfileInfo
+}
+
+// Профиль — отдельный набор локальных данных: своя база, свой SQLite, свой
+// мастер-пароль (он хранится в самой базе, а не в профиле).
+export interface ProfileEntry {
+  id: string
+  name: string
+  guest: boolean
+  createdAt: string
+  lastUsedAt: string | null
+  active: boolean
+}
+
+export interface ProfileInfo {
+  id: string | null
+  name: string | null
+  guest: boolean
+  dir: string | null
+  profiles: ProfileEntry[]
 }
 
 export interface DbResult {

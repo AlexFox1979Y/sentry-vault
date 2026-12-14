@@ -250,6 +250,8 @@ function AppShell() {
       }),
       sv.events.onUnlock(() => boot()),
       sv.events.onDbChanged(() => boot()),
+      // сменили локальное хранилище или стёрли его данные
+      sv.events.onProfileChanged(() => boot()),
       sv.events.onSync((s) => {
         const prev = lastSyncRef.current
         set({ sync: s })

@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Eye, EyeOff, KeyRound, Loader2, Timer, ShieldAlert } from 'lucide-react'
-import { Button, LogoHero, useAutoFocus } from '@/components/ui'
+import { Eye, EyeOff, KeyRound, Loader2, Timer, ShieldAlert, ChevronDown, Laptop, Plus, Trash2 } from 'lucide-react'
+import { Button, IconButton, LogoHero, useAutoFocus } from '@/components/ui'
 import { useActions } from '@/store/store'
 
 export function Locked() {
-  const { unlock, dbMode } = useActions()
+  const { unlock, dbMode, state, switchProfile, createProfile, setGuestProfile, removeProfile } = useActions()
+  const prof = state.profile
+  const [profBusy, setProfBusy] = useState(false)
   const [pw, setPw] = useState('')
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -61,6 +63,52 @@ export function Locked() {
 
   const attemptsNote = useMemo(() => (leftAttempts != null ? `Осталось попыток: ${leftAttempts}` : null), [leftAttempts])
 
+  // сменить хранилище: у каждого свой мастер-пароль, своя база и локальная копия
+  async function onSwitchProfile(id: string) {
+    if (!id || id === prof?.id || profBusy) return
+    setProfBusy(true)
+    setPw('')
+    setError(null)
+    await switchProfile(id)
+    setProfBusy(false)
+  }
+
+  async function onNewProfile() {
+    if (profBusy) return
+    setProfBusy(true)
+    setPw('')
+    setError(null)
+    await createProfile({ name: 'Новое хранилище' })
+    setProfBusy(false)
+  }
+
+  async function onRemoveProfile() {
+    if (!prof || profBusy) return
+    const ok = window.confirm(
+      `Удалить хранилище «${prof.name}» вместе с локальными данными?\n\nУдалённая база (MySQL) останется нетронутой.`,
+    )
+    if (!ok) return
+    setProfBusy(true)
+    setPw('')
+    setError(null)
+    await removeProfile(prof.id || undefined)
+    setProfBusy(false)
+  }
+
+  // «Чужой ПК»: при выходе профиль и все локальные данные удаляются
+  async function onGuest(v: boolean) {
+    if (profBusy) return
+    if (v) {
+      const ok = window.confirm(
+        'Режим «Чужой ПК».\n\nПри закрытии приложения локальная база, настройки подключения и этот профиль будут удалены. Записи в удалённой базе (MySQL) останутся нетронутыми.',
+      )
+      if (!ok) return
+    }
+    setProfBusy(true)
+    await setGuestProfile(v)
+    setProfBusy(false)
+  }
+
   return (
     <div className="absolute inset-0 grid place-items-center overflow-y-auto p-6">
       <motion.div
@@ -81,6 +129,49 @@ export function Locked() {
             {dbMode === 'demo' && <span className="ml-1 rounded bg-white/[.06] px-1.5 py-0.5 text-[10px] uppercase">демо</span>}
           </p>
         </div>
+
+        {/* Выбор локального хранилища: профиль хранит свою базу и свою
+            локальную копию, мастер-пароль у каждой базы свой. */}
+        {prof && (
+          <div className="mb-3 flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <Laptop size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+              <select
+                value={prof.id || ''}
+                onChange={(e) => onSwitchProfile(e.target.value)}
+                disabled={profBusy || busy}
+                title="Локальное хранилище"
+                className="field appearance-none py-2.5 pl-9 pr-8 text-xs"
+              >
+                {prof.profiles.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                    {p.guest ? ' · чужой ПК' : ''}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500" />
+            </div>
+            <IconButton
+              title="Новое хранилище"
+              onClick={onNewProfile}
+              disabled={profBusy || busy}
+              className="border border-white/10"
+            >
+              <Plus size={16} />
+            </IconButton>
+            {prof.profiles.length > 1 && (
+              <IconButton
+                title="Удалить это хранилище"
+                onClick={onRemoveProfile}
+                disabled={profBusy || busy}
+                className="border border-white/10 text-slate-500 hover:text-rose-300"
+              >
+                <Trash2 size={16} />
+              </IconButton>
+            )}
+          </div>
+        )}
 
         <div className={`glass-strong rounded-3xl p-6 shadow-soft ${shake ? 'animate-shake' : ''}`} key={`box-${shake}`}>
           <label className="block">
@@ -141,6 +232,30 @@ export function Locked() {
             {busy ? 'Проверка…' : 'Разблокировать'}
           </Button>
         </div>
+
+        {/* Режим «Чужой ПК»: при выходе стираем локальную базу и профиль */}
+        {prof && (
+          <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-2xl border border-white/10 bg-white/[.03] px-4 py-3">
+            <input
+              type="checkbox"
+              checked={!!prof.guest}
+              disabled={profBusy}
+              onChange={(e) => onGuest(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0"
+              style={{ accentColor: 'rgb(var(--ac500))' }}
+            />
+            <span className="min-w-0">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+                <Laptop size={12} /> Чужой ПК
+              </span>
+              <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">
+                {prof.guest
+                  ? 'При выходе локальная база, настройки подключения и профиль будут удалены. Записи в удалённой базе останутся.'
+                  : 'Отметьте, если открываете хранилище на чужом компьютере: при выходе всё локальное будет стёрто.'}
+              </span>
+            </span>
+          </label>
+        )}
 
         <p className="mt-4 text-center text-[11px] leading-relaxed text-slate-600">
           Хранилище зашифровано ключом, выведенным из мастер-пароля (scrypt + AES-256-GCM).

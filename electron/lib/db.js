@@ -9,6 +9,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
 const sqliteBackend = require('./sqlite')
+const profile = require('./profile')
 
 let pool = null
 let sessionMode = null // 'mysql' | 'sqlite' | 'sync' | 'demo'
@@ -249,7 +250,8 @@ async function mysqlDisconnect() {
 // Demo (JSON-файлы)
 // ---------------------------------------------------------------------------
 function demoDir() {
-  return path.join(app.getPath('userData'), 'demo-vault')
+  const id = profile.currentId()
+  return path.join(id ? profile.dataDir(id) : app.getPath('userData'), 'demo-vault')
 }
 
 function demoFile(name) {

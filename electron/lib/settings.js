@@ -3,8 +3,19 @@
 const { app, safeStorage } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
+const profile = require('./profile')
 
-const FILE = () => path.join(app.getPath('userData'), 'settings.json')
+// Настройки живут внутри активного профиля: у каждого хранилища свой набор
+// (подключение к базе, пароль в DPAPI-блобе). Если профиля ещё нет — создаём
+// «Основное» при первом сохранении, чтобы не потерять конфиг.
+function FILE() {
+  let id = profile.currentId()
+  if (!id) {
+    const created = profile.create({ name: 'Основное' })
+    id = created.id
+  }
+  return path.join(profile.dataDir(id), 'settings.json')
+}
 
 const DEFAULTS = {
   db: {
@@ -113,7 +124,17 @@ function save(next) {
     browserApi: { ...(cur.browserApi || {}), ...((next && next.browserApi) || {}) },
   }
   const payload = JSON.parse(JSON.stringify(merged))
-  // пароль не пишем в открытом виде — только в blob (DPAPI)
+  // Пароль не пишем в открытом виде — только в blob (DPAPI).
+  // Прежний blob сохраняем, если новый пароль не задан: safeStorage недоступен
+  // до app-ready, и ранний save() иначе стирал сохранённый пароль к MySQL.
+  const prevBlob = (() => {
+    try {
+      const raw = JSON.parse(fs.readFileSync(FILE(), 'utf8'))
+      return typeof raw.blob === 'string' ? raw.blob : ''
+    } catch {
+      return ''
+    }
+  })()
   delete payload.blob
   if (payload.db && payload.db.password) {
     try {
@@ -128,6 +149,7 @@ function save(next) {
     }
   } else if (payload.db) {
     payload.db.password = ''
+    if (prevBlob) payload.blob = prevBlob
   }
   fs.mkdirSync(path.dirname(FILE()), { recursive: true })
   // атомарная запись: сначала .tmp, затем бэкап текущего файла и замена.

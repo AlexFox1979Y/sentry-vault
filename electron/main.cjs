@@ -1,5 +1,5 @@
 // Sentry Vault — Electron main process
-const { app, BrowserWindow, ipcMain, clipboard, powerMonitor, safeStorage } = require('electron')
+const { app, BrowserWindow, ipcMain, clipboard, powerMonitor, safeStorage, dialog } = require('electron')
 const path = require('node:path')
 
 // Графика: включаем аппаратное ускорение (гладкая отрисовка, сглаживание краёв).
@@ -39,6 +39,8 @@ const browsers = require('./lib/browsers')
 const importer = require('./lib/import')
 const tray = require('./lib/tray')
 const updater = require('./lib/updater')
+const profile = require('./lib/profile')
+const sqlite = require('./lib/sqlite')
 
 let mainWindow = null
 // true, когда пользователь действительно выходит (из меню трея или ОС),
@@ -100,8 +102,58 @@ function toggleWindow() {
 }
 
 function quitApp() {
+  requestQuit()
+}
+
+// Профиль «Чужой ПК»: при выходе стираем локальную базу, файл подключения и
+// сам профиль. Удалённое хранилище (MySQL) остаётся нетронутым — ключ и записи
+// там, мастер-пароль знает только пользователь.
+function wipeGuestData() {
+  try {
+    service.lockSession()
+  } catch {}
+  // сначала закрываем локальную базу синхронно: иначе Windows не даст удалить файл
+  try {
+    sqlite.disconnect()
+  } catch {}
+  try {
+    db.disconnect().catch(() => {})
+  } catch {}
+  const p = profile.current()
+  if (p) {
+    profile.remove(p.id)
+    console.log('profile: данные «Чужой ПК» удалены')
+  }
+}
+
+// Единая точка выхода: гость спрашивает подтверждение и стирает данные.
+function requestQuit(opts = {}) {
+  if (quitting) {
+    app.quit()
+    return { ok: true }
+  }
+  if (profile.isGuest()) {
+    if (!opts.silent) {
+      const box = {
+        type: 'warning',
+        title: 'Режим «Чужой ПК»',
+        message: 'Локальные данные будут удалены',
+        detail:
+          'При выходе будут стёрты локальная база, настройки подключения и профиль этого сеанса.\n' +
+          'Записи в удалённой базе (MySQL) останутся на месте.',
+        buttons: ['Выйти и удалить', 'Отмена'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+      }
+      const r = mainWindow ? dialog.showMessageBoxSync(mainWindow, box) : dialog.showMessageBoxSync(box)
+      if (r !== 0) return { ok: false, cancelled: true }
+    }
+    wipeGuestData()
+  }
   quitting = true
   app.quit()
+  return { ok: true }
 }
 
 function createWindow() {
@@ -157,6 +209,12 @@ function createWindow() {
   // продолжал работать. Полный выход — «Выход» в меню трея.
   mainWindow.on('close', (e) => {
     if (quitting) return
+    // «Чужой ПК»: держать такой профиль в трее нельзя — закрытие = выход
+    if (profile.isGuest()) {
+      e.preventDefault()
+      requestQuit()
+      return
+    }
     // без значка в трее окно некуда скрывать — закрываемся как обычно
     if (!tray.exists()) return
     if (!settings.read().app.closeToTray) return
@@ -202,7 +260,7 @@ function handle(channel, fn) {
 }
 
 // DB / состояние
-handle('app:getState', () => service.getState())
+handle('app:getState', async () => ({ ...(await service.getState()), profile: profile.info() }))
 
 handle('db:test', async (_e, config) => {
   try {
@@ -236,6 +294,96 @@ handle('db:disconnect', async () => {
   service.lockSession()
   return { ok: true }
 })
+
+// ---------------------------------------------------------------------------
+// Профили (локальные хранилища) и режим «Чужой ПК»
+// ---------------------------------------------------------------------------
+handle('profile:info', () => profile.info())
+
+handle('profile:create', async (_e, opts) => {
+  // новый профиль = новые локальные данные, поэтому текущее соединение закрываем
+  await db.disconnect().catch(() => {})
+  service.lockSession()
+  service.clearError()
+  const p = profile.create({ name: (opts && opts.name) || '', guest: !!(opts && opts.guest) })
+  sendToWindow('app:profileChanged')
+  return { ok: true, profile: p }
+})
+
+handle('profile:switch', async (_e, id) => {
+  if (!id) return { ok: false, error: 'Профиль не указан' }
+  if (id === profile.currentId()) return { ok: true, same: true }
+  await db.disconnect().catch(() => {})
+  service.lockSession()
+  service.clearError()
+  const r = profile.setActive(id)
+  if (!r.ok) return r
+  // подключаемся по настройкам выбранного профиля (если они есть)
+  if (settings.exists()) {
+    try {
+      await service.bootConnect()
+    } catch {}
+  }
+  sendToWindow('app:profileChanged')
+  return { ok: true }
+})
+
+handle('profile:rename', (_e, name, id) => profile.rename(id || null, name))
+
+// Включение/выключение режима «Чужой ПК» для активного профиля
+handle('profile:setGuest', (_e, guest) => {
+  const r = profile.setGuest(null, !!guest)
+  sendToWindow('app:profileChanged')
+  return r
+})
+
+// Удаление профиля вместе с локальными данными
+handle('profile:remove', async (_e, id) => {
+  const target = id || profile.currentId()
+  if (!target) return { ok: false, error: 'Нет активного профиля' }
+  const wasActive = target === profile.currentId()
+  if (wasActive) {
+    await db.disconnect().catch(() => {})
+    service.lockSession()
+    service.clearError()
+    try {
+      sqlite.disconnect()
+    } catch {}
+  }
+  const r = profile.remove(target)
+  if (wasActive) {
+    if (settings.exists()) {
+      try {
+        await service.bootConnect()
+      } catch {}
+    }
+  }
+  sendToWindow('app:profileChanged')
+  return r
+})
+
+// Стирание локальных данных активного профиля: кэш SQLite, демо-данные и
+// (по умолчанию) файл подключения с DPAPI-блобом пароля. Удалённая база цела.
+handle('profile:wipeLocal', async (_e, opts) => {
+  await db.disconnect().catch(() => {})
+  service.lockSession()
+  service.clearError()
+  try {
+    sqlite.disconnect()
+  } catch {}
+  const r = profile.wipeLocal(profile.currentId(), { keep: (opts && opts.keep) || [] })
+  // если стёрли настройки подключения — соединения больше нет
+  if (!settings.exists()) {
+    try {
+      await db.disconnect()
+    } catch {}
+  }
+  sendToWindow('app:profileChanged')
+  return r
+})
+
+// Кнопка «Выход» из интерфейса: в режиме «Чужой ПК» спросит и удалит данные
+handle('app:quit-with-wipe', () => requestQuit())
 
 // Синхронизация
 handle('sync:now', () => service.syncNow())
@@ -417,6 +565,12 @@ powerMonitor.on('shutdown', () => {
 app.whenReady().then(async () => {
   // второй экземпляр уже завершается — окно и трей ему не нужны
   if (!singleInstance) return
+  // профили: перенос данных старой версии, удаление «чужого ПК» от прошлого запуска
+  try {
+    profile.init()
+  } catch (e) {
+    console.error('profile init failed:', e && e.message)
+  }
   // подключаемся при старте, только если пользователь уже выбирал источник
   if (settings.exists()) {
     try {
@@ -469,7 +623,7 @@ app.whenReady().then(async () => {
   }
   if (process.env.SV_FLOW) {
     try {
-      require(process.env.SV_FLOW).run({ getWindow: () => mainWindow, service, app, path })
+      require(process.env.SV_FLOW).run({ getWindow: () => mainWindow, service, app, path, profile, settings, db, vault })
     } catch (e) {
       console.error('SV_FLOW error:', e)
     }
@@ -518,6 +672,11 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  // выход по инициативе ОС (завершение работы) — без диалога, но с очисткой
+  if (profile.isGuest() && !quitting) {
+    quitting = true
+    wipeGuestData()
+  }
   quitting = true
   bridge.stop()
   tray.destroy()

@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
-  ShieldCheck, Palette, Database, KeyRound, X, ChevronDown, AlertTriangle, Check, Loader2, Server, HardDrive, RefreshCw, CloudOff, Cloud, Puzzle, Copy, RotateCw, FolderOpen, Chrome, Globe, Compass, Flame, Download, Search, FileText, Tag, Info,
+  ShieldCheck, Palette, Database, KeyRound, X, ChevronDown, AlertTriangle, Check, Loader2, Server, HardDrive, RefreshCw, CloudOff, Cloud, Puzzle, Copy, RotateCw, FolderOpen, Chrome, Globe, Compass, Flame, Download, Search, FileText, Tag, Info, Laptop, Plus, Pencil, Trash2, Eraser,
 } from 'lucide-react'
 import { Button, Field, IconButton, Modal, ModalHeader, Segmented, Toggle, StrengthBar, useAutoFocus } from '@/components/ui'
 import { AboutButton } from '@/components/AboutDialog'
 import { useActions } from '@/store/store'
 import { sv } from '@/lib/sv'
-import type { BridgeInfo, DbConfig, ImportPreview, ImportSource, StorageMode } from '@/lib/types'
+import type { BridgeInfo, DbConfig, ImportPreview, ImportSource, ProfileEntry, StorageMode } from '@/lib/types'
 import { strength } from '@/lib/strength'
 
 const ACCENTS: { value: string; label: string; from: string; to: string }[] = [
@@ -94,8 +94,16 @@ function Select({
 }
 
 export function SettingsView({ onClose, onOpenAbout }: { onClose: () => void; onOpenAbout?: () => void }) {
-  const { state, set, saveAppSettings, lockNow, toast, connectDb, refresh } = useActions()
+  const {
+    state, set, saveAppSettings, lockNow, toast, connectDb, refresh,
+    switchProfile, createProfile, renameProfile, setGuestProfile, removeProfile, wipeLocalData,
+  } = useActions()
   const app = state.settings
+  const prof = state.profile
+
+  // хранилища: переименование и занятость операций
+  const [profBusy, setProfBusy] = useState<string | null>(null)
+  const [profRename, setProfRename] = useState<{ id: string; name: string } | null>(null)
 
   // секции
   const [mCur, setMCur] = useState('')
@@ -171,6 +179,79 @@ export function SettingsView({ onClose, onOpenAbout }: { onClose: () => void; on
     () => (state.items || []).filter((i) => !i.tags || i.tags.length === 0).length,
     [state.items],
   )
+
+  // --- хранилища (профили) ------------------------------------------------
+  async function doSwitchProfile(id: string) {
+    if (profBusy) return
+    setProfBusy('switch')
+    const r = await switchProfile(id)
+    setProfBusy(null)
+    if (!r.ok) toast({ kind: 'error', title: 'Не удалось открыть хранилище', desc: r.error })
+  }
+
+  async function doCreateProfile() {
+    if (profBusy) return
+    setProfBusy('create')
+    await createProfile({ name: 'Новое хранилище' })
+    setProfBusy(null)
+  }
+
+  async function doRemoveProfile(p: ProfileEntry) {
+    if (profBusy) return
+    const ok = window.confirm(
+      `Удалить хранилище «${p.name}» вместе с локальными данными?\n\nУдалённая база (MySQL) останется нетронутой.`,
+    )
+    if (!ok) return
+    setProfBusy('remove')
+    const r = await removeProfile(p.id)
+    setProfBusy(null)
+    if (!r.ok) toast({ kind: 'error', title: 'Не удалось удалить хранилище', desc: r.error })
+  }
+
+  // Стираем только локальное: SQLite-копию и файл подключения с паролем к MySQL
+  async function doWipeLocal() {
+    if (profBusy) return
+    const ok = window.confirm(
+      'Стереть локальные данные этого хранилища?\n\n' +
+        'Будут удалены локальная копия SQLite и сохранённые настройки подключения (включая пароль к MySQL). ' +
+        'Удалённая база останется нетронутой, но при следующем входе её нужно будет указать заново.',
+    )
+    if (!ok) return
+    setProfBusy('wipe')
+    const r = await wipeLocalData()
+    setProfBusy(null)
+    toast({
+      kind: 'success',
+      title: 'Локальные данные стёрты',
+      desc: r.removed && r.removed.length ? r.removed.join(', ') : 'нечего было удалять',
+    })
+  }
+
+  async function doGuest(v: boolean) {
+    if (profBusy) return
+    if (v) {
+      const ok = window.confirm(
+        'Режим «Чужой ПК».\n\nПри закрытии приложения локальная база, настройки подключения и профиль будут удалены. Записи в удалённой базе (MySQL) останутся.',
+      )
+      if (!ok) return
+    }
+    setProfBusy('guest')
+    await setGuestProfile(v)
+    setProfBusy(null)
+    toast({
+      kind: 'info',
+      title: v ? 'Режим «Чужой ПК» включён' : 'Режим «Чужой ПК» выключен',
+      desc: v ? 'При выходе локальные данные и профиль будут удалены' : undefined,
+    })
+  }
+
+  async function saveProfileRename() {
+    if (!profRename) return
+    const name = profRename.name.trim()
+    if (!name) return
+    await renameProfile(name, profRename.id)
+    setProfRename(null)
+  }
 
   React.useEffect(() => {
     let alive = true
@@ -1236,6 +1317,122 @@ export function SettingsView({ onClose, onOpenAbout }: { onClose: () => void; on
             </>
           )}
         </Modal>
+
+        {/* Хранилища: несколько независимых баз на одном ПК */}
+        <Section
+          icon={<Laptop size={17} />}
+          title="Хранилища"
+          desc="Несколько независимых хранилищ на одном ПК: у каждого свой мастер-пароль, своя база и своя локальная копия."
+        >
+          {prof && (
+            <>
+              <div className="space-y-2">
+                {prof.profiles.map((p) => (
+                  <div
+                    key={p.id}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2 ${
+                      p.active ? 'border-[rgb(var(--ac500))]/40 bg-white/[.04]' : 'border-white/10'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      {profRename && profRename.id === p.id ? (
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            autoFocus
+                            className="field py-1.5 text-xs"
+                            value={profRename.name}
+                            onChange={(e) => setProfRename({ ...profRename, name: e.target.value })}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') saveProfileRename()
+                              if (e.key === 'Escape') setProfRename(null)
+                            }}
+                          />
+                          <IconButton title="Сохранить" onClick={saveProfileRename} className="border border-white/10">
+                            <Check size={14} />
+                          </IconButton>
+                          <IconButton title="Отмена" onClick={() => setProfRename(null)} className="border border-white/10">
+                            <X size={14} />
+                          </IconButton>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-sm text-slate-200">{p.name}</span>
+                            {p.guest && (
+                              <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-300">
+                                чужой ПК
+                              </span>
+                            )}
+                            {p.active && (
+                              <span className="shrink-0 rounded bg-[rgb(var(--ac500))]/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[rgb(var(--ac300))]">
+                                активно
+                              </span>
+                            )}
+                          </div>
+                          <div className="truncate text-[11px] text-slate-500">
+                            {p.lastUsedAt ? `последний вход: ${new Date(p.lastUsedAt).toLocaleString('ru-RU')}` : 'ещё не открывалось'}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                    {!p.active && !(profRename && profRename.id === p.id) && (
+                      <Button
+                        variant="ghost"
+                        className="px-2.5 py-1.5 text-xs"
+                        onClick={() => doSwitchProfile(p.id)}
+                        disabled={!!profBusy}
+                      >
+                        Открыть
+                      </Button>
+                    )}
+                    <IconButton
+                      title="Переименовать"
+                      onClick={() => setProfRename({ id: p.id, name: p.name })}
+                      disabled={!!profBusy}
+                      className="border border-white/10"
+                    >
+                      <Pencil size={14} />
+                    </IconButton>
+                    <IconButton
+                      title="Удалить вместе с локальными данными"
+                      onClick={() => doRemoveProfile(p)}
+                      disabled={!!profBusy}
+                      className="border border-white/10 text-slate-500 hover:text-rose-300"
+                    >
+                      <Trash2 size={14} />
+                    </IconButton>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" className="text-xs" onClick={doCreateProfile} disabled={!!profBusy}>
+                  {profBusy === 'create' ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+                  Новое хранилище
+                </Button>
+                <Button variant="outline" className="text-xs" onClick={doWipeLocal} disabled={!!profBusy}>
+                  {profBusy === 'wipe' ? <Loader2 size={14} className="animate-spin" /> : <Eraser size={14} />}
+                  Стереть локальные данные
+                </Button>
+              </div>
+
+              <Toggle
+                checked={!!prof.guest}
+                onChange={doGuest}
+                label="Чужой ПК"
+                desc="При выходе локальная база, настройки подключения и профиль удаляются. Записи в MySQL остаются нетронутыми."
+              />
+
+              <div className="rounded-xl border border-white/10 bg-white/[.03] px-3 py-2 text-[11px] leading-relaxed text-slate-500">
+                Мастер-пароль хранится не в приложении, а в самой базе (соль + scrypt-верификатор).
+                Поэтому разные хранилища на одном MySQL-сервере полностью независимы: у каждого своя соль, свой ключ и свои записи.
+                <span className="mono mt-1 block truncate text-slate-600" title={prof.dir || ''}>
+                  {prof.dir}
+                </span>
+              </div>
+            </>
+          )}
+        </Section>
 
         {/* О программе */}
         <Section icon={<Info size={17} />} title="О программе">

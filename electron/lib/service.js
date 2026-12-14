@@ -474,6 +474,10 @@ module.exports = {
   bootConnect,
   connect,
   getState,
+  // сброс запомненной ошибки подключения при смене хранилища
+  clearError: () => {
+    bootError = null
+  },
   unlockWith,
   initializeVault,
   changeMaster,

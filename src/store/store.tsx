@@ -1,5 +1,14 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import type { AppSettings, DbConfig, DbResult, ListItem, StorageMode, SyncStatus, VaultItem } from '@/lib/types'
+import type {
+  AppSettings,
+  DbConfig,
+  DbResult,
+  ListItem,
+  ProfileInfo,
+  StorageMode,
+  SyncStatus,
+  VaultItem,
+} from '@/lib/types'
 import { sv } from '@/lib/sv'
 
 export type Phase = 'boot' | 'dbSetup' | 'firstRun' | 'locked' | 'unlocked'
@@ -36,6 +45,8 @@ interface StoreState {
   bootError: string | null
   settings: AppSettings
   dbConfig: { mode: StorageMode; host: string; port: number; user: string; database: string; ssl: boolean; hasPassword?: boolean }
+  // активное локальное хранилище (профиль) и список всех хранилищ
+  profile: ProfileInfo | null
   sync: SyncStatus
   items: ListItem[]
   detail: VaultItem | null
@@ -81,6 +92,7 @@ const initialState: StoreState = {
     conflict: false,
   },
   dbConfig: { mode: 'sqlite', host: '', port: 3306, user: '', database: '', ssl: false },
+  profile: null,
   items: [],
   detail: null,
   selectedId: null,
@@ -194,6 +206,7 @@ export function useActions() {
       bootError: st.error,
       settings: { ...state.settings, ...st.settings },
       dbConfig: { ...state.dbConfig, ...(st.db || {}) },
+      profile: st.profile || null,
       sync: st.sync || undefined,
     })
     set({ phase: !st.ready ? 'dbSetup' : st.firstRun ? 'firstRun' : st.locked ? 'locked' : 'unlocked' })
@@ -364,6 +377,51 @@ export function useActions() {
     set({ copyInfo: null })
   }, [])
 
+  // --- профили (локальные хранилища) -------------------------------------
+  // Переключение, создание и удаление профилей живут в main: он закрывает
+  // соединение с базой и подключается по настройкам выбранного профиля.
+  const switchProfile = useCallback(async (id: string) => {
+    await sv.vault.lock()
+    const r = await sv.profile.switch(id)
+    await boot()
+    return r
+  }, [])
+
+  const createProfile = useCallback(async (opts?: { name?: string; guest?: boolean }) => {
+    await sv.vault.lock()
+    const r = await sv.profile.create(opts)
+    await boot()
+    return r
+  }, [])
+
+  const renameProfile = useCallback(async (name: string, id?: string) => {
+    const r = await sv.profile.rename(name, id)
+    await boot()
+    return r
+  }, [])
+
+  // «Чужой ПК»: при выходе профиль вместе с локальными данными удаляется
+  const setGuestProfile = useCallback(async (guest: boolean) => {
+    const r = await sv.profile.setGuest(guest)
+    await boot()
+    return r
+  }, [])
+
+  const removeProfile = useCallback(async (id?: string) => {
+    const r = await sv.profile.remove(id)
+    await boot()
+    return r
+  }, [])
+
+  // стереть локальные данные: SQLite-копию и файл подключения (пароль в DPAPI)
+  const wipeLocalData = useCallback(async (opts?: { keep?: string[] }) => {
+    const r = await sv.profile.wipeLocal(opts)
+    await boot()
+    return r
+  }, [])
+
+  const quitApp = useCallback(() => sv.profile.quitWithWipe(), [])
+
   return {
     state,
     ...state,
@@ -388,5 +446,12 @@ export function useActions() {
     saveAppSettings,
     copyToClipboard,
     clearClipboardNow,
+    switchProfile,
+    createProfile,
+    renameProfile,
+    setGuestProfile,
+    removeProfile,
+    wipeLocalData,
+    quitApp,
   }
 }

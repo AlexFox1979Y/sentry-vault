@@ -2,8 +2,10 @@
 // Схема зеркалит MySQL-таблицы (sv_meta, sv_items, sv_tombstones), чтобы
 // двухсторонняя синхронизация работала по одинаковой логике на обеих сторонах.
 const { app } = require('electron')
+const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
+const profile = require('./profile')
 
 let db = null
 
@@ -16,13 +18,17 @@ function nowISO() {
 }
 
 function file() {
-  return path.join(app.getPath('userData'), 'vault.sqlite3')
+  // файл — внутри профиля: несколько хранилищ на одном ПК не смешиваются
+  const id = profile.currentId()
+  return path.join(id ? profile.dataDir(id) : app.getPath('userData'), 'vault.sqlite3')
 }
 
 function open() {
   if (db) return db
   const Database = require('better-sqlite3')
-  db = new Database(file())
+  const f = file()
+  fs.mkdirSync(path.dirname(f), { recursive: true })
+  db = new Database(f)
   db.pragma('journal_mode = WAL')
   db.pragma('synchronous = NORMAL')
   db.exec(`
