@@ -1,7 +1,7 @@
 {
   "name": "sentry-vault",
   "productName": "Sentry Vault",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Менеджер паролей для Windows: локальное шифрование AES-256-GCM, SQLite/MySQL, автозаполнение в браузере",
   "main": "electron/main.cjs",
   "author": {
