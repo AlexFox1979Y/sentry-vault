@@ -108,6 +108,8 @@ function isExtensionOrigin(origin) {
 function corsHeaders(origin) {
   const h = {
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    // X-SV-Client намеренно не разрешён в CORS: заголовок ставит только
+    // SKBrowser из главного процесса, расширения его отправить не смогут.
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
@@ -179,7 +181,10 @@ function readBody(req) {
 // --- обработчик ---
 async function onRequest(req, res) {
   const origin = req.headers['origin'] || ''
-  if (isExtensionOrigin(origin)) noteExtensionSeen()
+  // Подключённым клиентом считаем и расширение, и SKBrowser: у него
+  // автозаполнение встроено, каждый запрос он помечает X-SV-Client: skbrowser.
+  const svClient = String(req.headers['x-sv-client'] || '').toLowerCase()
+  if (isExtensionOrigin(origin) || svClient === 'skbrowser') noteExtensionSeen()
 
   if (!hostOk(req)) {
     return sendJson(res, 403, { ok: false, error: 'forbidden-host' }, origin)
@@ -227,7 +232,11 @@ async function onRequest(req, res) {
     const host = String(url.searchParams.get('host') || '').trim()
     if (!host) return sendJson(res, 400, { ok: false, error: 'host-required' }, origin)
     try {
-      const r = await deps.getCredentials(host)
+      // Коды 2FA отдаём только SKBrowser: он присылает X-SV-Client: skbrowser.
+      // Браузерные расширения (chrome-extension://) получают только логин
+      // и пароль — так одноразовые коды не покидают приложение и не попадают
+      // в другие браузеры.
+      const r = await deps.getCredentials(host, { allowTotp: svClient === 'skbrowser' })
       if (r.locked) return sendJson(res, 423, { ok: false, locked: true }, origin)
       const fill = consumePending(normalizeHost(host))
       return sendJson(res, 200, { ok: true, locked: false, fill, items: r.items }, origin)

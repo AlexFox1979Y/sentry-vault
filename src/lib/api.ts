@@ -115,6 +115,8 @@ export interface SvApi {
       browser?: string
       host?: string
       extensionSeen?: boolean
+      // Браузер со встроенной поддержкой (SKBrowser): автозаполнение работает без расширения
+      builtin?: boolean
       error?: string
     }>
   }

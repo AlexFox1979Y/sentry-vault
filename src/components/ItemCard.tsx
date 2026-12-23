@@ -6,6 +6,7 @@ import {
   Chrome, Compass, Flame, Monitor,
 } from 'lucide-react'
 import { IconButton, Button, Chip } from '@/components/ui'
+import { SkBrowserIcon } from '@/components/brand-icons'
 import { useActions } from '@/store/store'
 import { sv } from '@/lib/sv'
 import type { VaultItem } from '@/lib/types'
@@ -186,6 +187,7 @@ const BROWSER_META: Record<string, { name: string; icon: React.ReactNode }> = {
   chrome: { name: 'Chrome', icon: <Chrome size={14} /> },
   edge: { name: 'Edge', icon: <Globe size={14} /> },
   yandex: { name: 'Яндекс', icon: <Compass size={14} /> },
+  skbrowser: { name: 'SKBrowser', icon: <SkBrowserIcon size={14} /> },
   firefox: { name: 'Firefox', icon: <Flame size={14} /> },
 }
 
@@ -214,7 +216,18 @@ function OpenSiteButton({ url, password }: { url: string; password?: string }) {
       toast({ kind: 'error', title: 'Не удалось открыть сайт', desc: r.error || 'Проверьте адрес записи' }, 6000)
       return
     }
-    if (r.extensionSeen) {
+    if (r.builtin) {
+      // SKBrowser умеет автозаполнение сам, расширение ему не нужно —
+      // пароль в буфер не копируем, браузер подставит его на странице
+      toast(
+        {
+          kind: 'info',
+          title: `Сайт открыт в ${r.browser}`,
+          desc: 'Sentry Vault встроен в SKBrowser: логин и пароль подставятся в форму входа автоматически.',
+        },
+        5200,
+      )
+    } else if (r.extensionSeen) {
       toast({ kind: 'info', title: `Сайт открыт в ${r.browser}`, desc: 'Логин и пароль подставятся в форму входа.' }, 4200)
     } else if (password) {
       // Расширения нет (например, временное дополнение Firefox исчезло после

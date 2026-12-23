@@ -692,7 +692,7 @@ app.whenReady().then(async () => {
   // локальный HTTP-мост для автозаполнения в браузере
   try {
     const b = await bridge.start({
-      getCredentials: (host) => service.findCredentialsForHost(host),
+      getCredentials: (host, opts) => service.findCredentialsForHost(host, opts),
       saveCredential: (payload) => service.saveCredentialFromBrowser(payload),
       isLocked: () => service.isLocked(),
     })

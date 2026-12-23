@@ -60,6 +60,8 @@ export interface BrowserEntry {
   id: string
   name: string
   installed: boolean
+  // Поддержка встроена в сам браузер (SKBrowser) — расширение не требуется
+  builtin?: boolean
 }
 
 export interface InstallResult {

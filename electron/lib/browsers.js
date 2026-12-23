@@ -296,6 +296,21 @@ const BROWSERS = [
     ],
   },
   {
+    // SKBrowser (SKSoft) — браузер на Chromium/Electron со встроенной
+    // поддержкой Sentry Vault: расширение ему не нужно, автозаполнение
+    // работает через собственный модуль браузера (X-SV-Client: skbrowser).
+    id: 'skbrowser',
+    name: 'SKBrowser',
+    kind: 'skbrowser',
+    builtin: true,
+    exe: 'SKBrowser.exe',
+    candidates: [
+      path.join(LOCAL, 'Programs', 'SKBrowser', 'SKBrowser.exe'),
+      path.join(PF, 'SKBrowser', 'SKBrowser.exe'),
+      path.join(PF86, 'SKBrowser', 'SKBrowser.exe'),
+    ],
+  },
+  {
     id: 'firefox',
     name: 'Firefox',
     kind: 'firefox',
@@ -336,13 +351,45 @@ function fromRegistry(exe) {
   return null
 }
 
+// Ещё один способ регистрации браузера — клиент Интернета
+// (HKCU\Software\Clients\StartMenuInternet\<Имя>\shell\open\command).
+// SKBrowser, например, пишет путь к exe именно туда, а не в App Paths.
+function fromInternetClient(exe) {
+  const name = path.basename(exe, path.extname(exe))
+  if (!name) return null
+  const keys = [
+    `HKCU\\Software\\Clients\\StartMenuInternet\\${name}\\shell\\open\\command`,
+    `HKLM\\Software\\Clients\\StartMenuInternet\\${name}\\shell\\open\\command`,
+    `HKLM\\Software\\WOW6432Node\\Clients\\StartMenuInternet\\${name}\\shell\\open\\command`,
+  ]
+  for (const key of keys) {
+    try {
+      const out = execFileSync('reg', ['query', key, '/ve'], {
+        encoding: 'latin1',
+        windowsHide: true,
+        timeout: 4000,
+      })
+      const m = /REG_(?:SZ|EXPAND_SZ)\s+(.+)$/m.exec(String(out))
+      if (!m) continue
+      // В значении командная строка: "C:\...\SKBrowser.exe" [аргументы]
+      const raw = m[1].trim()
+      const q = /^"([^"]+)"/.exec(raw)
+      const p = q ? q[1] : raw.split(/\s+/)[0]
+      if (p && fs.existsSync(p)) return p
+    } catch {
+      // ключа нет — идём дальше
+    }
+  }
+  return null
+}
+
 function findExe(browser) {
   for (const c of browser.candidates) {
     try {
       if (c && fs.existsSync(c)) return c
     } catch {}
   }
-  return fromRegistry(browser.exe)
+  return fromRegistry(browser.exe) || fromInternetClient(browser.exe)
 }
 
 // Запущен ли браузер: tasklist не зависит от локали, если искать имя exe.
@@ -360,8 +407,9 @@ function isRunning(exe) {
 }
 
 // Список браузеров для UI: какие установлены.
+// builtin — браузер уже работает с Sentry Vault без расширения.
 function list() {
-  return BROWSERS.map((b) => ({ id: b.id, name: b.name, installed: !!findExe(b) }))
+  return BROWSERS.map((b) => ({ id: b.id, name: b.name, installed: !!findExe(b), builtin: !!b.builtin }))
 }
 
 // ---------------------------------------------------------------------------
@@ -468,6 +516,8 @@ async function writeFirefoxPolicy(exe, xpi) {
 async function install(id) {
   const b = BROWSERS.find((x) => x.id === id)
   if (!b) return { ok: false, error: 'Неизвестный браузер' }
+  // SKBrowser поддерживает Sentry Vault сам — расширение ему не нужно
+  if (b.builtin) return { ok: false, error: `${b.name} работает с Sentry Vault без расширения` }
 
   const exe = findExe(b)
   if (!exe) return { ok: false, error: `${b.name} не найден на этом компьютере` }
@@ -588,7 +638,7 @@ function openWith(id, url) {
   } catch (e) {
     return { ok: false, error: String((e && e.message) || e) }
   }
-  return { ok: true, id: b.id, browser: b.name }
+  return { ok: true, id: b.id, browser: b.name, builtin: !!b.builtin }
 }
 
 // Открыть папку расширения для конкретного браузера (из диалога установки).

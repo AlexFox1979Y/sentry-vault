@@ -5,6 +5,7 @@ const db = require('./db')
 const vault = require('./vault')
 const settings = require('./settings')
 const itemsModel = require('./items')
+const totp = require('./totp')
 const sync = require('./sync')
 
 let connected = false
@@ -394,10 +395,15 @@ function hostMatches(itemHost, pageHost) {
 
 // Поиск логинов/паролей для домена (для автозаполнения в браузере).
 // Возвращает пустой список, если хранилище заблокировано.
-async function findCredentialsForHost(pageHost) {
+//
+// opts.allowTotp === true — добавить текущий код 2FA. Коды отдаются только
+// SKBrowser (см. bridge.js): обычные браузерные расширения получают лишь
+// логин и пароль, чтобы одноразовые коды не уходили сторонним клиентам.
+async function findCredentialsForHost(pageHost, opts) {
   if (!vault.isUnlocked()) return { locked: true, items: [] }
   const page = hostOf(pageHost)
   if (!page) return { locked: false, items: [] }
+  const allowTotp = !!(opts && opts.allowTotp)
   const rows = await db.listItems({ includeDeleted: false })
   const out = []
   for (const row of rows) {
@@ -411,7 +417,7 @@ async function findCredentialsForHost(pageHost) {
     if (!record) continue
     const itemHost = hostOf(record.url)
     if (!hostMatches(itemHost, page)) continue
-    out.push({
+    const item = {
       id: record.id,
       name: record.name || itemHost || page,
       username: record.username || '',
@@ -419,7 +425,20 @@ async function findCredentialsForHost(pageHost) {
       url: record.url || '',
       host: itemHost,
       updatedAt: row.updated_at || record.updated_at || null,
-    })
+    }
+    if (allowTotp) {
+      const current = totp.code(record.totpSecret)
+      if (current) {
+        item.hasTotp = true
+        item.totp = {
+          code: current.code,
+          digits: current.digits,
+          period: current.period,
+          remaining: current.remaining,
+        }
+      }
+    }
+    out.push(item)
   }
   out.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
   return { locked: false, items: out }
