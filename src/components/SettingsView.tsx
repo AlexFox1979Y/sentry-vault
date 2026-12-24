@@ -1030,6 +1030,16 @@ export function SettingsView({ onClose, onOpenAbout }: { onClose: () => void; on
                       : 'поддержка встроена, расширение не нужно'}
                   </div>
                 </div>
+                {browsers['skbrowser'] === false && (
+                  <button
+                    type="button"
+                    onClick={() => sv.shell.open('https://pipetalk.ru')}
+                    title="Скачать и установить Pipe Browser с pipetalk.ru"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-vault-500/40 bg-vault-500/10 px-2.5 py-1.5 text-[11px] font-medium text-vault-200 transition-colors hover:border-vault-400/60 hover:bg-vault-500/20 hover:text-white"
+                  >
+                    <Download size={12} /> Скачать
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1039,7 +1049,13 @@ export function SettingsView({ onClose, onOpenAbout }: { onClose: () => void; on
                 <li>Нажмите кнопку браузера выше — он запустится, страница расширений откроется сама, путь к папке попадёт в буфер.</li>
                 <li>Chrome / Edge / Яндекс: включите «Режим разработчика» → «Загрузить распакованное» → вставьте путь (Ctrl+V).</li>
                 <li>Firefox: на странице <span className="mono">about:debugging</span> нажмите «Загрузить временное дополнение» и выберите <span className="mono">manifest.json</span> (путь в буфере).</li>
-                <li>Pipe Browser: ничего устанавливать не нужно — автозаполнение уже встроено в браузер.</li>
+                <li>
+                  Pipe Browser: если его нет —{' '}
+                  <button type="button" onClick={() => sv.shell.open('https://pipetalk.ru')} className="text-vault-300 underline decoration-vault-400/40 underline-offset-2 transition-colors hover:text-vault-200">
+                    скачайте с pipetalk.ru
+                  </button>
+                  ; расширение не нужно — автозаполнение уже встроено в браузер.
+                </li>
                 <li>Откройте настройки расширения и вставьте ключ доступа выше.</li>
               </ol>
               <div className="mt-2 text-amber-400/80">

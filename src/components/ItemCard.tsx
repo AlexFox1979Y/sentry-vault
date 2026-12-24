@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   Copy, Check, Eye, EyeOff, ExternalLink, Globe, Pencil, MoreVertical,
   Star, Trash2, History as HistoryIcon, CopyCheck, ChevronDown, Users, Dna, Mail, KeyRound,
-  Chrome, Compass, Flame, Monitor,
+  Chrome, Compass, Flame, Monitor, Download,
 } from 'lucide-react'
 import { IconButton, Button, Chip } from '@/components/ui'
 import { SkBrowserIcon } from '@/components/brand-icons'
@@ -303,6 +303,26 @@ function OpenSiteButton({ url, password }: { url: string; password?: string }) {
                 {preferred === b.id && <Check size={13} className="shrink-0 text-vault-300" />}
               </button>
             ))}
+            {installed && !available.includes('skbrowser') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  sv.shell.open('https://pipetalk.ru')
+                }}
+                title="Скачать и установить Pipe Browser с pipetalk.ru"
+                className="mt-1 flex w-full items-center gap-2.5 rounded-lg border-t border-white/[.06] px-3 py-2 text-left transition-colors hover:bg-white/[.07]"
+              >
+                <span className="text-slate-400">
+                  <SkBrowserIcon size={14} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] text-slate-300">Pipe Browser</span>
+                  <span className="block text-[10px] leading-tight text-slate-500">не установлен — скачать с pipetalk.ru</span>
+                </span>
+                <Download size={12} className="shrink-0 text-vault-300" />
+              </button>
+            )}
             {installed && available.length === 0 && (
               <div className="px-3 pb-2 pt-1 text-[11px] leading-snug text-slate-500">
                 Браузеры не найдены — откроется браузер по умолчанию.
