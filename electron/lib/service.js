@@ -397,7 +397,7 @@ function hostMatches(itemHost, pageHost) {
 // Возвращает пустой список, если хранилище заблокировано.
 //
 // opts.allowTotp === true — добавить текущий код 2FA. Коды отдаются только
-// SKBrowser (см. bridge.js): обычные браузерные расширения получают лишь
+// Pipe Browser (см. bridge.js): обычные браузерные расширения получают лишь
 // логин и пароль, чтобы одноразовые коды не уходили сторонним клиентам.
 async function findCredentialsForHost(pageHost, opts) {
   if (!vault.isUnlocked()) return { locked: true, items: [] }

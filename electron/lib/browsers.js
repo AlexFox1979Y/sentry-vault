@@ -296,15 +296,21 @@ const BROWSERS = [
     ],
   },
   {
-    // SKBrowser (SKSoft) — браузер на Chromium/Electron со встроенной
-    // поддержкой Sentry Vault: расширение ему не нужно, автозаполнение
-    // работает через собственный модуль браузера (X-SV-Client: skbrowser).
+    // Pipe Browser (ранее SKBrowser, SKSoft) — браузер на Chromium/Electron со
+    // встроенной поддержкой Sentry Vault: расширение ему не нужно, автозаполнение
+    // работает через собственный модуль браузера (X-SV-Client: skbrowser —
+    // внутренний идентификатор сохранён после переименования).
     id: 'skbrowser',
-    name: 'SKBrowser',
+    name: 'Pipe Browser',
     kind: 'skbrowser',
     builtin: true,
-    exe: 'SKBrowser.exe',
+    exe: 'Pipe.exe',
+    // старые установки SKBrowser тоже находим, чтобы выбор не сломался
+    legacyExes: ['SKBrowser.exe'],
     candidates: [
+      path.join(LOCAL, 'Programs', 'Pipe', 'Pipe.exe'),
+      path.join(PF, 'Pipe', 'Pipe.exe'),
+      path.join(PF86, 'Pipe', 'Pipe.exe'),
       path.join(LOCAL, 'Programs', 'SKBrowser', 'SKBrowser.exe'),
       path.join(PF, 'SKBrowser', 'SKBrowser.exe'),
       path.join(PF86, 'SKBrowser', 'SKBrowser.exe'),
@@ -353,7 +359,7 @@ function fromRegistry(exe) {
 
 // Ещё один способ регистрации браузера — клиент Интернета
 // (HKCU\Software\Clients\StartMenuInternet\<Имя>\shell\open\command).
-// SKBrowser, например, пишет путь к exe именно туда, а не в App Paths.
+// Pipe Browser (ранее SKBrowser) пишет путь к exe именно туда, а не в App Paths.
 function fromInternetClient(exe) {
   const name = path.basename(exe, path.extname(exe))
   if (!name) return null
@@ -371,7 +377,7 @@ function fromInternetClient(exe) {
       })
       const m = /REG_(?:SZ|EXPAND_SZ)\s+(.+)$/m.exec(String(out))
       if (!m) continue
-      // В значении командная строка: "C:\...\SKBrowser.exe" [аргументы]
+      // В значении командная строка: "C:\...\Pipe.exe" -- "%1"
       const raw = m[1].trim()
       const q = /^"([^"]+)"/.exec(raw)
       const p = q ? q[1] : raw.split(/\s+/)[0]
@@ -389,7 +395,12 @@ function findExe(browser) {
       if (c && fs.existsSync(c)) return c
     } catch {}
   }
-  return fromRegistry(browser.exe) || fromInternetClient(browser.exe)
+  const exes = [browser.exe].concat(browser.legacyExes || [])
+  for (const exe of exes) {
+    const p = fromRegistry(exe) || fromInternetClient(exe)
+    if (p) return p
+  }
+  return null
 }
 
 // Запущен ли браузер: tasklist не зависит от локали, если искать имя exe.
@@ -516,7 +527,7 @@ async function writeFirefoxPolicy(exe, xpi) {
 async function install(id) {
   const b = BROWSERS.find((x) => x.id === id)
   if (!b) return { ok: false, error: 'Неизвестный браузер' }
-  // SKBrowser поддерживает Sentry Vault сам — расширение ему не нужно
+  // Pipe Browser поддерживает Sentry Vault сам — расширение ему не нужно
   if (b.builtin) return { ok: false, error: `${b.name} работает с Sentry Vault без расширения` }
 
   const exe = findExe(b)

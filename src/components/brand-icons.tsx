@@ -1,6 +1,6 @@
 // Значки браузеров, которых нет в lucide-react.
 
-// SKBrowser: кольцо с буквой S — как в логотипе браузера.
+// Pipe Browser (ранее SKBrowser): кольцо с буквой S — как в логотипе браузера.
 export function SkBrowserIcon({ size = 14, className }: { size?: number; className?: string }) {
   return (
     <svg

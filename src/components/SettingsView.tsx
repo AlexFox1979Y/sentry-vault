@@ -1015,14 +1015,14 @@ export function SettingsView({ onClose, onOpenAbout }: { onClose: () => void; on
                 Edge и Яндексе остаётся включить «Режим разработчика» и нажать «Загрузить распакованное» — расширение
                 сохранится после перезапуска.
               </div>
-              {/* SKBrowser работает с Sentry Vault сам — расширение ему не нужно */}
+              {/* Pipe Browser работает с Sentry Vault сам — расширение ему не нужно */}
               <div className="mt-2 flex items-center gap-2 rounded-xl border border-white/[.07] bg-white/[.03] px-3 py-2.5">
                 <span className={`shrink-0 ${browsers['skbrowser'] === false ? 'text-slate-600' : 'text-vault-300'}`}>
                   <SkBrowserIcon size={15} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className={`text-xs font-medium ${browsers['skbrowser'] === false ? 'text-slate-500' : 'text-slate-300'}`}>
-                    SKBrowser
+                    Pipe Browser
                   </div>
                   <div className="text-[10px] leading-tight text-slate-500">
                     {browsers['skbrowser'] === false
@@ -1039,7 +1039,7 @@ export function SettingsView({ onClose, onOpenAbout }: { onClose: () => void; on
                 <li>Нажмите кнопку браузера выше — он запустится, страница расширений откроется сама, путь к папке попадёт в буфер.</li>
                 <li>Chrome / Edge / Яндекс: включите «Режим разработчика» → «Загрузить распакованное» → вставьте путь (Ctrl+V).</li>
                 <li>Firefox: на странице <span className="mono">about:debugging</span> нажмите «Загрузить временное дополнение» и выберите <span className="mono">manifest.json</span> (путь в буфере).</li>
-                <li>SKBrowser: ничего устанавливать не нужно — автозаполнение уже встроено в браузер.</li>
+                <li>Pipe Browser: ничего устанавливать не нужно — автозаполнение уже встроено в браузер.</li>
                 <li>Откройте настройки расширения и вставьте ключ доступа выше.</li>
               </ol>
               <div className="mt-2 text-amber-400/80">

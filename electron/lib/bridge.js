@@ -109,7 +109,7 @@ function corsHeaders(origin) {
   const h = {
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     // X-SV-Client намеренно не разрешён в CORS: заголовок ставит только
-    // SKBrowser из главного процесса, расширения его отправить не смогут.
+    // Pipe Browser из главного процесса, расширения его отправить не смогут.
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
@@ -181,7 +181,7 @@ function readBody(req) {
 // --- обработчик ---
 async function onRequest(req, res) {
   const origin = req.headers['origin'] || ''
-  // Подключённым клиентом считаем и расширение, и SKBrowser: у него
+  // Подключённым клиентом считаем и расширение, и Pipe Browser (ранее SKBrowser): у него
   // автозаполнение встроено, каждый запрос он помечает X-SV-Client: skbrowser.
   const svClient = String(req.headers['x-sv-client'] || '').toLowerCase()
   if (isExtensionOrigin(origin) || svClient === 'skbrowser') noteExtensionSeen()
@@ -232,7 +232,7 @@ async function onRequest(req, res) {
     const host = String(url.searchParams.get('host') || '').trim()
     if (!host) return sendJson(res, 400, { ok: false, error: 'host-required' }, origin)
     try {
-      // Коды 2FA отдаём только SKBrowser: он присылает X-SV-Client: skbrowser.
+      // Коды 2FA отдаём только Pipe Browser: он присылает X-SV-Client: skbrowser.
       // Браузерные расширения (chrome-extension://) получают только логин
       // и пароль — так одноразовые коды не покидают приложение и не попадают
       // в другие браузеры.

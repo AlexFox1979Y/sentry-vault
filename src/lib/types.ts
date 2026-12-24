@@ -60,7 +60,7 @@ export interface BrowserEntry {
   id: string
   name: string
   installed: boolean
-  // Поддержка встроена в сам браузер (SKBrowser) — расширение не требуется
+  // Поддержка встроена в сам браузер (Pipe Browser) — расширение не требуется
   builtin?: boolean
 }
 

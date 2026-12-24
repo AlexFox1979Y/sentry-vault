@@ -187,7 +187,7 @@ const BROWSER_META: Record<string, { name: string; icon: React.ReactNode }> = {
   chrome: { name: 'Chrome', icon: <Chrome size={14} /> },
   edge: { name: 'Edge', icon: <Globe size={14} /> },
   yandex: { name: 'Яндекс', icon: <Compass size={14} /> },
-  skbrowser: { name: 'SKBrowser', icon: <SkBrowserIcon size={14} /> },
+  skbrowser: { name: 'Pipe Browser', icon: <SkBrowserIcon size={14} /> },
   firefox: { name: 'Firefox', icon: <Flame size={14} /> },
 }
 
@@ -217,13 +217,13 @@ function OpenSiteButton({ url, password }: { url: string; password?: string }) {
       return
     }
     if (r.builtin) {
-      // SKBrowser умеет автозаполнение сам, расширение ему не нужно —
+      // Pipe Browser умеет автозаполнение сам, расширение ему не нужно —
       // пароль в буфер не копируем, браузер подставит его на странице
       toast(
         {
           kind: 'info',
           title: `Сайт открыт в ${r.browser}`,
-          desc: 'Sentry Vault встроен в SKBrowser: логин и пароль подставятся в форму входа автоматически.',
+          desc: 'Sentry Vault встроен в Pipe Browser: логин и пароль подставятся в форму входа автоматически.',
         },
         5200,
       )
