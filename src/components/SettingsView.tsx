@@ -12,6 +12,9 @@ import { sv } from '@/lib/sv'
 import type { BridgeInfo, DbConfig, ImportPreview, ImportSource, ProfileEntry, StorageMode } from '@/lib/types'
 import { strength } from '@/lib/strength'
 
+// Прямой установщик Pipe Browser с сайта разработчика
+const PIPE_DOWNLOAD_URL = 'https://pipetalk.ru/Pipe-Setup.exe'
+
 const ACCENTS: { value: string; label: string; from: string; to: string }[] = [
   { value: 'indigo', label: 'Индиго', from: '#6366f1', to: '#8b5cf6' },
   { value: 'violet', label: 'Фиолет', from: '#8b5cf6', to: '#d946ef' },
@@ -1033,7 +1036,7 @@ export function SettingsView({ onClose, onOpenAbout }: { onClose: () => void; on
                 {browsers['skbrowser'] === false && (
                   <button
                     type="button"
-                    onClick={() => sv.shell.open('https://pipetalk.ru')}
+                    onClick={() => sv.shell.open(PIPE_DOWNLOAD_URL)}
                     title="Скачать и установить Pipe Browser с pipetalk.ru"
                     className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-vault-500/40 bg-vault-500/10 px-2.5 py-1.5 text-[11px] font-medium text-vault-200 transition-colors hover:border-vault-400/60 hover:bg-vault-500/20 hover:text-white"
                   >
@@ -1051,7 +1054,7 @@ export function SettingsView({ onClose, onOpenAbout }: { onClose: () => void; on
                 <li>Firefox: на странице <span className="mono">about:debugging</span> нажмите «Загрузить временное дополнение» и выберите <span className="mono">manifest.json</span> (путь в буфере).</li>
                 <li>
                   Pipe Browser: если его нет —{' '}
-                  <button type="button" onClick={() => sv.shell.open('https://pipetalk.ru')} className="text-vault-300 underline decoration-vault-400/40 underline-offset-2 transition-colors hover:text-vault-200">
+                  <button type="button" onClick={() => sv.shell.open(PIPE_DOWNLOAD_URL)} className="text-vault-300 underline decoration-vault-400/40 underline-offset-2 transition-colors hover:text-vault-200">
                     скачайте с pipetalk.ru
                   </button>
                   ; расширение не нужно — автозаполнение уже встроено в браузер.

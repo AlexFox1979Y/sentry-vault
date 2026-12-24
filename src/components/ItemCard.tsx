@@ -183,6 +183,9 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
 /* ------------------------------------------------------------------ */
 /* «Открыть сайт»: выбор браузера (Яндекс, Firefox и т.д.)              */
 /* ------------------------------------------------------------------ */
+// Прямой установщик Pipe Browser с сайта разработчика
+const PIPE_DOWNLOAD_URL = 'https://pipetalk.ru/Pipe-Setup.exe'
+
 const BROWSER_META: Record<string, { name: string; icon: React.ReactNode }> = {
   chrome: { name: 'Chrome', icon: <Chrome size={14} /> },
   edge: { name: 'Edge', icon: <Globe size={14} /> },
@@ -308,7 +311,7 @@ function OpenSiteButton({ url, password }: { url: string; password?: string }) {
                 type="button"
                 onClick={() => {
                   setOpen(false)
-                  sv.shell.open('https://pipetalk.ru')
+                  sv.shell.open(PIPE_DOWNLOAD_URL)
                 }}
                 title="Скачать и установить Pipe Browser с pipetalk.ru"
                 className="mt-1 flex w-full items-center gap-2.5 rounded-lg border-t border-white/[.06] px-3 py-2 text-left transition-colors hover:bg-white/[.07]"
